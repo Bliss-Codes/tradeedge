@@ -721,3 +721,8 @@ input, select, textarea {
 /* Dashboard KPIs: two per row on phones, hero spans the full row. */
 .dashboard-kpis > :first-child { grid-column: span 2; }
 @media (min-width: 1280px) { .dashboard-kpis > :first-child { grid-column: span 1; } }
+
+/* Native <select> popups: follow the theme instead of the OS default (white in dark mode). */
+select { color-scheme: dark; }
+:root[data-theme="light"] select, .light select { color-scheme: light; }
+select option, select optgroup { background-color: rgb(var(--card)); color: rgb(var(--ink)); }

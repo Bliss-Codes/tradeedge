@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { MultiFilterPill } from "@/components/ui/MultiFilterPill";
 import { useApp, useVisibleTrades, useDisplayCurrency, CapitalStage, stageOf } from "@/stores/useApp";
 import { isoWeekKey, dedupeBySetup, setupCounts } from "@/lib/metrics";
 import {
@@ -276,7 +277,7 @@ function FilterPill({
         }`}
       >
         {options.map(([v, l]) => (
-          <option key={v} value={v}>
+          <option key={v} value={v} className="bg-card text-ink">
             {v === "" || v === "all" ? label : l}
           </option>
         ))}
@@ -483,7 +484,7 @@ export default function AnalyticsPage() {
   /** Which book to analyse. Backtests and forward tests get the same tooling as
    *  live, but stay strictly separate — never blended into live performance. */
   const [dataset, setDataset] = useState<"live" | "backtest" | "forward">("live");
-  const [fType, setFType] = useState<string>("");
+  const [fType, setFType] = useState<string[]>([]);
   const allAccounts = useApp((s) => s.accounts);
   const scopeSel = useApp((s) => s.selectedAccountId);
   const allTradesRaw = useApp((s) => s.trades);
@@ -548,11 +549,11 @@ export default function AnalyticsPage() {
 
   // Horizontal filter bar — applies to every tab.
   const [fRange, setFRange] = useState("all");
-  const [fPair, setFPair] = useState("");
-  const [fStrategy, setFStrategy] = useState("");
-  const [fSession, setFSession] = useState("");
+  const [fPair, setFPair] = useState<string[]>([]);
+  const [fStrategy, setFStrategy] = useState<string[]>([]);
+  const [fSession, setFSession] = useState<string[]>([]);
   const [fSide, setFSide] = useState("");
-  const [fOutcome, setFOutcome] = useState("");
+  const [fOutcome, setFOutcome] = useState<string[]>([]);
 
   const pairOptions = useMemo(() => Array.from(new Set(visible.map((t) => t.pair))).sort(), [visible]);
 
@@ -560,12 +561,12 @@ export default function AnalyticsPage() {
     const days = fRange === "all" ? Infinity : parseInt(fRange, 10);
     const cutoff = days === Infinity ? -Infinity : Date.now() - days * 86400000;
     return visible.filter((t) => {
-      if (fPair && t.pair !== fPair) return false;
-      if (fStrategy && t.strategyId !== fStrategy) return false;
-      if (fSession && t.session !== fSession) return false;
+      if (fPair.length && !fPair.includes(t.pair)) return false;
+      if (fStrategy.length && !fStrategy.includes(t.strategyId ?? "")) return false;
+      if (fSession.length && !fSession.includes(t.session)) return false;
       if (fSide && t.direction !== fSide) return false;
-      if (fOutcome && outcomeOf(t) !== fOutcome) return false;
-      if (fType && quadrantOf(t) !== fType) return false;
+      if (fOutcome.length && !fOutcome.includes(outcomeOf(t))) return false;
+      if (fType.length && !fType.includes(quadrantOf(t))) return false;
       if (new Date(t.date).getTime() < cutoff) return false;
       return true;
     });
@@ -614,7 +615,7 @@ export default function AnalyticsPage() {
     // Only accounts in the selected capital stage count — showing funded
     // analytics against combined funded+challenge capital is meaningless.
     const active = accounts.filter((a) => (scopeSel !== "all" || !a.archived) && (stage === "all" || stageOf(a.type) === stage));
-    if (fPair === "" && fStrategy === "" && fSession === "" && fSide === "" && fOutcome === "" && fType === "") {
+    if (fPair.length === 0 && fStrategy.length === 0 && fSession.length === 0 && fSide === "" && fOutcome.length === 0 && fType.length === 0) {
       const sel = useApp.getState().selectedAccountId;
       if (sel !== "all" && sel !== "everything") {
         const acct = accounts.find((a) => a.id === sel);
@@ -750,19 +751,18 @@ export default function AnalyticsPage() {
         )}
         <FilterPill label="Range" value={fRange === "all" ? "" : `${fRange}d`} onChange={setFRange}
           options={[["all", "All time"], ["7", "7 days"], ["30", "30 days"], ["90", "90 days"], ["365", "1 year"]]} />
-        <FilterPill label="Pair" value={fPair} onChange={setFPair}
-          options={[["", "All pairs"], ...pairOptions.map((x) => [x, x] as [string, string])]} />
-        <FilterPill label="Strategy" value={fStrategy} onChange={setFStrategy}
-          options={[["", "All strategies"], ...strategies.map((x) => [x.id, x.name] as [string, string])]} />
-        <FilterPill label="Session" value={fSession} onChange={setFSession}
-          options={[["", "All sessions"], ...SESSIONS.map((x) => [x, x] as [string, string])]} />
+        <MultiFilterPill label="All pairs" values={fPair} onChange={setFPair}
+          options={pairOptions.map((x) => [x, x] as [string, string])} />
+        <MultiFilterPill label="All strategies" values={fStrategy} onChange={setFStrategy}
+          options={strategies.map((x) => [x.id, x.name] as [string, string])} />
+        <MultiFilterPill label="All sessions" values={fSession} onChange={setFSession}
+          options={SESSIONS.map((x) => [x, x] as [string, string])} />
         <FilterPill label="Side" value={fSide} onChange={setFSide}
           options={[["", "Long & short"], ["long", "Long"], ["short", "Short"]]} />
-        <FilterPill label="Outcome" value={fOutcome} onChange={setFOutcome}
-          options={[["", "All outcomes"], ["win", "Wins"], ["loss", "Losses"], ["be", "Breakeven"]]} />
-        <FilterPill label="Trade type" value={fType} onChange={setFType}
+        <MultiFilterPill label="All outcomes" values={fOutcome} onChange={setFOutcome}
+          options={[["win", "Wins"], ["loss", "Losses"], ["be", "Breakeven"]]} />
+        <MultiFilterPill label="All trade types" values={fType} onChange={setFType}
           options={[
-            ["", "All types"],
             ["type1", "Type 1 — plan, won"],
             ["type2", "Type 2 — plan, stopped"],
             ["type3", "Type 3 — off-plan, won"],
@@ -777,17 +777,17 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      {(fRange !== "all" || fPair || fStrategy || fSession || fSide || fOutcome || fType) && (
+      {(fRange !== "all" || fPair.length > 0 || fStrategy.length > 0 || fSession.length > 0 || fSide || fOutcome.length > 0 || fType.length > 0) && (
         <div className="-mt-1 flex flex-wrap items-center gap-1.5">
           {fRange !== "all" && <FilterChip label={`last ${fRange} days`} onClear={() => setFRange("all")} />}
-          {fPair && <FilterChip label={fPair} onClear={() => setFPair("")} />}
-          {fStrategy && <FilterChip label={strategies.find((x) => x.id === fStrategy)?.name ?? "strategy"} onClear={() => setFStrategy("")} />}
-          {fSession && <FilterChip label={fSession} onClear={() => setFSession("")} />}
+          {fPair.map((v) => <FilterChip key={`p-${v}`} label={v} onClear={() => setFPair(fPair.filter((x) => x !== v))} />)}
+          {fStrategy.map((v) => <FilterChip key={`s-${v}`} label={strategies.find((x) => x.id === v)?.name ?? "strategy"} onClear={() => setFStrategy(fStrategy.filter((x) => x !== v))} />)}
+          {fSession.map((v) => <FilterChip key={`n-${v}`} label={v} onClear={() => setFSession(fSession.filter((x) => x !== v))} />)}
           {fSide && <FilterChip label={fSide} onClear={() => setFSide("")} />}
-          {fOutcome && <FilterChip label={fOutcome} onClear={() => setFOutcome("")} />}
-          {fType && <FilterChip label={fType.replace("type", "Type ")} onClear={() => setFType("")} />}
+          {fOutcome.map((v) => <FilterChip key={`o-${v}`} label={v} onClear={() => setFOutcome(fOutcome.filter((x) => x !== v))} />)}
+          {fType.map((v) => <FilterChip key={`t-${v}`} label={v.replace("type", "Type ")} onClear={() => setFType(fType.filter((x) => x !== v))} />)}
           <button
-            onClick={() => { setFRange("all"); setFPair(""); setFStrategy(""); setFSession(""); setFSide(""); setFOutcome(""); setFType(""); }}
+            onClick={() => { setFRange("all"); setFPair([]); setFStrategy([]); setFSession([]); setFSide(""); setFOutcome([]); setFType([]); }}
             className="ml-1 text-[11px] text-mute underline-offset-2 hover:text-sub hover:underline"
           >
             Clear filters

@@ -77,16 +77,17 @@ function RowMenu({ items }: { items: { label: string; onClick: () => void; dange
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
+    const onScroll = (e: Event) => { if (e.target === document || e.target === document.documentElement) setOpen(false); };
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
       if (!menuRef.current?.contains(t) && !btnRef.current?.contains(t)) setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
-    window.addEventListener("scroll", close, true);
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", close);
     };
   }, [open]);
