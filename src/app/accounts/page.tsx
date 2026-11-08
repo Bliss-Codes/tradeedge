@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useApp, uid } from "@/stores/useApp";
 import { Account, ACCOUNT_TYPES, AccountType } from "@/lib/types";
 import { computeStats, fmtMoney, fmtPct, fmtR, signColor } from "@/lib/metrics";
@@ -65,26 +66,53 @@ const typeBadge: Record<AccountType, string> = {
   Backtest: "bg-edge text-sub",
 };
 
+/** Row actions. Rendered in a portal with fixed positioning so the table's
+ *  scroll container can never clip it (it used to hide Restore on short tables). */
 function RowMenu({ items }: { items: { label: string; onClick: () => void; danger?: boolean }[] }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return;
-    const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
+    const close = () => setOpen(false);
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!menuRef.current?.contains(t) && !btnRef.current?.contains(t)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
   }, [open]);
+
+  const toggle = () => {
+    if (open) { setOpen(false); return; }
+    const r = btnRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const menuH = items.length * 38 + 8;
+    const top = r.bottom + 4 + menuH > window.innerHeight ? Math.max(8, r.top - menuH - 4) : r.bottom + 4;
+    setPos({ top, left: Math.max(8, r.right - 176) });
+    setOpen(true);
+  };
+
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen((v) => !v)} aria-label="Account actions" className="rounded-lg px-2 py-1 text-lg leading-none text-mute hover:bg-surface hover:text-ink">⋮</button>
-      {open && (
-        <div className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-xl border border-edge bg-card py-1 shadow-xl">
+    <>
+      <button ref={btnRef} onClick={toggle} aria-label="Account actions" aria-haspopup="menu" aria-expanded={open} className="rounded-lg px-2 py-1 text-lg leading-none text-mute hover:bg-surface hover:text-ink">⋮</button>
+      {open && createPortal(
+        <div ref={menuRef} role="menu" style={{ position: "fixed", top: pos.top, left: pos.left, width: 176 }} className="z-[70] overflow-hidden rounded-xl border border-edge bg-card py-1 shadow-xl">
           {items.map((it) => (
-            <button key={it.label} onClick={() => { setOpen(false); it.onClick(); }} className={`block w-full px-3 py-2 text-left text-sm hover:bg-surface ${it.danger ? "text-neg" : "text-ink"}`}>{it.label}</button>
+            <button key={it.label} role="menuitem" onClick={() => { setOpen(false); it.onClick(); }} className={`block w-full px-3 py-2 text-left text-sm hover:bg-surface ${it.danger ? "text-neg" : "text-ink"}`}>{it.label}</button>
           ))}
-        </div>
+        </div>,
+        document.body
       )}
-    </div>
+    </>
   );
 }
 
@@ -99,7 +127,7 @@ export default function AccountsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [confirming, setConfirming] = useState<Account | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useState(true);
 
   const active = accounts.filter((a) => !a.archived);
   const archived = accounts.filter((a) => a.archived);
@@ -129,6 +157,8 @@ export default function AccountsPage() {
         <td className="pr-3 text-sm text-sub">{st.total}{st.total ? <span className="text-xs text-mute"> · {fmtPct(st.winRate)}</span> : null}</td>
         <td className="pr-3 text-xs text-mute">{timeAgo(updated)}</td>
         <td className="text-right">
+          <div className="flex items-center justify-end gap-2">
+          {a.archived && <Button variant="subtle" onClick={() => updateAccount({ ...a, archived: false })}>Restore</Button>}
           <RowMenu
             items={[
               { label: "Review trades", onClick: () => setSelected(a.id) },
@@ -138,6 +168,7 @@ export default function AccountsPage() {
               { label: "Delete…", onClick: () => setConfirming(a), danger: true },
             ]}
           />
+          </div>
         </td>
       </tr>
     );

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { useApp } from "@/stores/useApp";
+import { useApp, ALL_INCLUDING_ARCHIVED } from "@/stores/useApp";
 import { Modal } from "@/components/ui/primitives";
 import { fmtR, fmtTradeR } from "@/lib/metrics";
 import { AuthScreen } from "@/components/layout/AuthScreen";
@@ -248,12 +248,12 @@ function AccountSelector() {
 
   // Keep the control honest: if the selected account vanished, snap back to All.
   useEffect(() => {
-    if (selected !== "all" && !accounts.some((a) => a.id === selected)) {
+    if (selected !== "all" && selected !== ALL_INCLUDING_ARCHIVED && !accounts.some((a) => a.id === selected)) {
       setSelected("all");
     }
   }, [selected, accounts, setSelected]);
 
-  const value = selected !== "all" && accounts.some((a) => a.id === selected) ? selected : "all";
+  const value = selected === ALL_INCLUDING_ARCHIVED || (selected !== "all" && accounts.some((a) => a.id === selected)) ? selected : "all";
   const active = accounts.filter((a) => !a.archived);
   const archived = accounts.filter((a) => a.archived);
   return (
@@ -264,6 +264,7 @@ function AccountSelector() {
       aria-label="Account"
     >
       <option value="all">All accounts (active)</option>
+      {(archived.length > 0 || selected === ALL_INCLUDING_ARCHIVED) && <option value={ALL_INCLUDING_ARCHIVED}>All accounts (incl. archived)</option>}
       {active.map((a) => (
         <option key={a.id} value={a.id}>
           {a.name}

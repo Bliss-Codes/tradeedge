@@ -34,7 +34,7 @@ export default function BacktestingPage() {
     () =>
       trades.filter(
         (t) =>
-          (selectedAccount === "all" || t.accountId === selectedAccount) &&
+          (selectedAccount === "all" || selectedAccount === "everything" || t.accountId === selectedAccount) &&
           (!strategyFilter || t.strategyId === strategyFilter)
       ),
     [trades, selectedAccount, strategyFilter]

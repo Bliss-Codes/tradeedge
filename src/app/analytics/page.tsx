@@ -485,6 +485,7 @@ export default function AnalyticsPage() {
   const [dataset, setDataset] = useState<"live" | "backtest" | "forward">("live");
   const [fType, setFType] = useState<string>("");
   const allAccounts = useApp((s) => s.accounts);
+  const scopeSel = useApp((s) => s.selectedAccountId);
   const allTradesRaw = useApp((s) => s.trades);
   /** True when live trades exist on both challenge and funded accounts. */
   /** Live trade counts per stage, shown on the pills so a differing headline
@@ -498,7 +499,7 @@ export default function AnalyticsPage() {
     const c: Record<CapitalStage, number> = { all: 0, funded: 0, challenge: 0 };
     for (const t of allTradesRaw) {
       if (t.type !== "live") continue;
-      const acct = allAccounts.find((a) => a.id === t.accountId && !a.archived);
+      const acct = allAccounts.find((a) => a.id === t.accountId && (scopeSel !== "all" || !a.archived));
       if (!acct) continue;
       c.all++;
       const st = stageOf(acct.type);
@@ -506,7 +507,7 @@ export default function AnalyticsPage() {
       else if (st === "challenge") c.challenge++;
     }
     return c;
-  }, [allTradesRaw, allAccounts]);
+  }, [allTradesRaw, allAccounts, scopeSel]);
   const allLiveCount = useMemo(
     () => allTradesRaw.filter((t) => t.type === dataset).length,
     [allTradesRaw, dataset]
@@ -515,13 +516,13 @@ export default function AnalyticsPage() {
     const stages = new Set<string>();
     for (const t of allTradesRaw) {
       if (t.type !== "live") continue;
-      const acct = allAccounts.find((a) => a.id === t.accountId && !a.archived);
+      const acct = allAccounts.find((a) => a.id === t.accountId && (scopeSel !== "all" || !a.archived));
       if (!acct) continue;
       const st = stageOf(acct.type);
       if (st === "funded" || st === "challenge") stages.add(st);
     }
     return stages.size > 1;
-  }, [allTradesRaw, allAccounts]);
+  }, [allTradesRaw, allAccounts, scopeSel]);
   // Challenge P&L is score, funded P&L is income. Default to real money so the
   // dollar figures on this page always mean withdrawable profit.
   // Capital scope lives in one place: the stage pills. A second Money filter
@@ -612,10 +613,10 @@ export default function AnalyticsPage() {
   const startingBalance = useMemo(() => {
     // Only accounts in the selected capital stage count — showing funded
     // analytics against combined funded+challenge capital is meaningless.
-    const active = accounts.filter((a) => !a.archived && (stage === "all" || stageOf(a.type) === stage));
+    const active = accounts.filter((a) => (scopeSel !== "all" || !a.archived) && (stage === "all" || stageOf(a.type) === stage));
     if (fPair === "" && fStrategy === "" && fSession === "" && fSide === "" && fOutcome === "" && fType === "") {
       const sel = useApp.getState().selectedAccountId;
-      if (sel !== "all") {
+      if (sel !== "all" && sel !== "everything") {
         const acct = accounts.find((a) => a.id === sel);
         if (!acct) return undefined;
         return stage === "all" || stageOf(acct.type) === stage ? acct.balance : undefined;
@@ -623,7 +624,7 @@ export default function AnalyticsPage() {
       return active.reduce((s2, a) => s2 + (a.balance || 0), 0) || undefined;
     }
     return undefined;
-  }, [accounts, stage, fPair, fStrategy, fSession, fSide, fOutcome, fType]);
+  }, [accounts, scopeSel, stage, fPair, fStrategy, fSession, fSide, fOutcome, fType]);
   /** Account balance and its % change, for the chart header. */
   const balance = startingBalance !== undefined ? startingBalance + stats.netPnl : undefined;
   const pctChange = startingBalance ? (stats.netPnl / startingBalance) * 100 : undefined;

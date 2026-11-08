@@ -161,7 +161,7 @@ export function TradeModal({
       id: uid(),
       // When "All accounts (active)" is selected, never inherit an archived
       // account from the most recent historical trade.
-      accountId: selectedAccount !== "all"
+      accountId: selectedAccount !== "all" && selectedAccount !== "everything"
         ? selectedAccount
         : lastActive?.accountId ?? activeAccounts[0]?.id ?? "",
       type: defaultType,

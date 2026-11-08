@@ -307,7 +307,7 @@ export default function ChallengePage() {
     () => accounts.filter((a) => !a.archived && (a.type === "Challenge" || a.type === "Funded")),
     [accounts]
   );
-  const visible = selectedAccountId === "all" ? eligible : eligible.filter((a) => a.id === selectedAccountId);
+  const visible = selectedAccountId === "all" || selectedAccountId === "everything" ? eligible : eligible.filter((a) => a.id === selectedAccountId);
 
   const active = visible.filter((a) => a.challenge?.enabled);
   const inactive = visible.filter((a) => !a.challenge?.enabled);

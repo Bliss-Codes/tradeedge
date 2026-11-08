@@ -43,7 +43,7 @@ interface AppState extends Snapshot {
   hydrated: boolean;
   syncError: string | null;
   clearSyncError: () => void;
-  selectedAccountId: string; // "all" or an account id
+  selectedAccountId: string; // "all" (active accounts), "everything" (active + archived) or an account id
   searchOpen: boolean;
 
   // auth (only meaningful when Supabase is enabled)
@@ -352,6 +352,9 @@ export function useDisplayCurrency(): string {
   return accounts.filter((a) => !a.archived)[0]?.currency ?? "USD";
 }
 
+/** Selector value meaning every account, archived ones included. */
+export const ALL_INCLUDING_ARCHIVED = "everything";
+
 /** Trades visible under the global account selector (live trades only). */
 /**
  * Capital stage. Challenge P&L is NOTIONAL — you never receive it, and it is
@@ -371,18 +374,20 @@ export function useVisibleTrades(type: Trade["type"] = "live", stage: CapitalSta
   const trades = useApp((s) => s.trades);
   const accounts = useApp((s) => s.accounts);
   const selected = useApp((s) => s.selectedAccountId);
-  const effective = selected === "all" || accounts.some((a) => a.id === selected) ? selected : "all";
+  const effective = selected === "all" || selected === ALL_INCLUDING_ARCHIVED || accounts.some((a) => a.id === selected) ? selected : "all";
   const active = accounts.filter((a) => !a.archived);
   const activeIds = new Set(active.map((a) => a.id));
+  // Anything other than "All (active)" may include archived accounts, so look them up too.
+  const pool = effective === "all" ? active : accounts;
   const stageOk = (accountId: string) => {
     if (stage === "all") return true;
-    const acct = active.find((a) => a.id === accountId);
+    const acct = pool.find((a) => a.id === accountId);
     return acct ? stageOf(acct.type) === stage : false;
   };
   return trades.filter(
     (t) =>
       t.type === type &&
-      (effective === "all" ? activeIds.has(t.accountId) : t.accountId === effective) &&
+      (effective === "all" ? activeIds.has(t.accountId) : effective === ALL_INCLUDING_ARCHIVED ? true : t.accountId === effective) &&
       stageOk(t.accountId)
   );
 }

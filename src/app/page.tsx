@@ -138,19 +138,20 @@ function WeeklyFocusBanner() {
 function CapitalSplit({ currency }: { currency: string }) {
   const trades = useApp((s) => s.trades);
   const accounts = useApp((s) => s.accounts);
+  const selectedScope = useApp((s) => s.selectedAccountId);
 
   const split = useMemo(() => {
     let funded = 0, challenge = 0, fundedN = 0, challengeN = 0;
     for (const t of trades) {
       if (t.type !== "live") continue;
-      const acct = accounts.find((a) => a.id === t.accountId && !a.archived);
+      const acct = accounts.find((a) => a.id === t.accountId && (selectedScope !== "all" || !a.archived));
       if (!acct) continue;
       const st = stageOf(acct.type);
       if (st === "funded") { funded += t.pnl; fundedN++; }
       else if (st === "challenge") { challenge += t.pnl; challengeN++; }
     }
     return { funded, challenge, fundedN, challengeN };
-  }, [trades, accounts]);
+  }, [trades, accounts, selectedScope]);
 
   if (split.fundedN === 0 && split.challengeN === 0) return null;
 
