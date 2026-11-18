@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApp, useVisibleTrades, useAllTags, uid } from "@/stores/useApp";
 import { Trade, SESSIONS, outcomeOf } from "@/lib/types";
-import { fmtDate, fmtMoney, fmtR, signColor, fmtTradeR } from "@/lib/metrics";
+import { fmtDate, fmtMoney, fmtR, signColor, fmtTradeR, ideaGroupSizes, setupCounts } from "@/lib/metrics";
 import { Button, Card, EmptyState, Input, Modal, OutcomePill, Select, TagChip, Tabs } from "@/components/ui/primitives";
 import { TradeModal } from "@/components/trades/TradeModal";
 import { MissedPanel } from "@/components/trades/MissedPanel";
@@ -46,7 +46,16 @@ function duplicateSeed(t: Trade): Trade {
 
 type SortKey = "date" | "rr" | "pnl" | "pair";
 
-function GalleryCard({ trade, onOpen }: { trade: Trade; onOpen: () => void }) {
+function CopiesBadge({ n }: { n?: number }) {
+  if (!n || n < 2) return null;
+  return (
+    <span title={`Same idea taken on ${n} accounts. Counted once in your stats.`} className="ml-2 rounded-full bg-accent/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-accent">
+      ×{n} accounts
+    </span>
+  );
+}
+
+function GalleryCard({ trade, copies, onOpen }: { trade: Trade; copies?: number; onOpen: () => void }) {
   const url = useImageUrl(trade.beforeImageIds[0] ?? null);
   return (
     <button onClick={onOpen} className="group overflow-hidden rounded-2xl border border-edge bg-card text-left transition-colors hover:border-accent/40">
@@ -60,7 +69,7 @@ function GalleryCard({ trade, onOpen }: { trade: Trade; onOpen: () => void }) {
       </div>
       <div className="space-y-2 p-4">
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-ink">{trade.pair}</span>
+          <span className="text-sm font-semibold text-ink">{trade.pair}<CopiesBadge n={copies} /></span>
           <OutcomePill rr={trade.rr} pnl={trade.pnl} />
         </div>
         <div className="flex items-center justify-between text-xs text-mute">
@@ -122,6 +131,7 @@ function JournalInner() {
   const [detailId, setDetailId] = useState<string | null>(params.get("trade"));
   const [replay, setReplay] = useState(false);
 
+  const groupSizes = useMemo(() => ideaGroupSizes(trades), [trades]);
   const pairOptions = useMemo(() => Array.from(new Set(trades.map((t) => t.pair))).sort(), [trades]);
   const lastTrade = useMemo(() => [...trades].sort((a, b) => b.date.localeCompare(a.date))[0] ?? null, [trades]);
 
@@ -256,7 +266,7 @@ function JournalInner() {
       </div>
 
       <div className="flex items-center justify-between border-t border-edge/60 pt-2 text-xs text-mute">
-        <span>{pair ? `${pair} · ` : ""}{filtered.length} trade{filtered.length === 1 ? "" : "s"} shown</span>
+        <span>{pair ? `${pair} · ` : ""}{filtered.length} trade{filtered.length === 1 ? "" : "s"} shown{setupCounts(filtered).setups !== filtered.length ? ` · ${setupCounts(filtered).setups} ideas (copies across accounts count once in stats)` : ""}</span>
         {pair && <button type="button" onClick={() => setPair("")} className="text-mute hover:text-ink">Clear pair</button>}
       </div>
 
@@ -298,7 +308,7 @@ function JournalInner() {
                     <td className="py-3.5 pl-5" onClick={(e) => e.stopPropagation()}>
                       <input type="checkbox" aria-label="Select trade" checked={checked.has(t.id)} onChange={() => toggleCheck(t.id)} />
                     </td>
-                    <td className="py-3.5 pr-4 font-semibold text-ink">{t.pair}</td>
+                    <td className="py-3.5 pr-4 font-semibold text-ink">{t.pair}<CopiesBadge n={groupSizes.get(t.id)} /></td>
                     <td className="py-3.5 pr-4 text-mute">{fmtDate(t.date)}</td>
                     <td className="py-3.5 pr-4">
                       <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${t.direction === "long" ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg"}`}>
@@ -349,7 +359,7 @@ function JournalInner() {
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((t) => (
-            <GalleryCard key={t.id} trade={t} onOpen={() => { setReplay(true); setDetailId(t.id); }} />
+            <GalleryCard key={t.id} trade={t} copies={groupSizes.get(t.id)} onOpen={() => { setReplay(true); setDetailId(t.id); }} />
           ))}
         </div>
       )}

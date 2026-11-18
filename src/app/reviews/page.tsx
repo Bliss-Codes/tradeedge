@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useVisibleTrades, useApp, uid, useDisplayCurrency } from "@/stores/useApp";
+import { useVisibleTrades, useIdeaTrades, useApp, uid, useDisplayCurrency } from "@/stores/useApp";
 import { Trade, DayReview } from "@/lib/types";
 import {
   computeStats,
@@ -210,7 +210,7 @@ function ReviewJournal({ periodKey, scope, label, trades }: { periodKey: string;
 }
 
 export default function ReviewsPage() {
-  const trades = useVisibleTrades();
+  const trades = useIdeaTrades();
   const currency = useDisplayCurrency();
   const strategies = useApp((s) => s.strategies);
   const [view, setView] = useState("Weekly");

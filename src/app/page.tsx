@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useApp, useVisibleTrades, useDisplayCurrency } from "@/stores/useApp";
+import { useApp, useVisibleTrades, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
 import { computeStats, equityCurve, dailyPnl, fmtPF, fmtPct, fmtR, fmtMoney, fmtDate, adherenceDetail, signColor, fmtTradeR } from "@/lib/metrics";
 import { buildInsights } from "@/lib/insights";
 import { Button, Card, EmptyState, OutcomePill, SectionTitle, Stat } from "@/components/ui/primitives";
@@ -182,7 +182,7 @@ function CapitalSplit({ currency }: { currency: string }) {
 
 
 export default function DashboardPage() {
-  const trades = useVisibleTrades();
+  const trades = useIdeaTrades();
   const currency = useDisplayCurrency();
   const hasAnyData = useApp((s) => s.trades.length > 0 || s.accounts.length > 0);
   const loadSample = useApp((s) => s.loadSampleData);

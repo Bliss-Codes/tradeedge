@@ -1,5 +1,6 @@
 "use client";
 
+import { dedupeBySetup } from "@/lib/metrics";
 import { create } from "zustand";
 import { Account, MissedTrade, Snapshot, Strategy, Trade, DayReview, EMPTY_SNAPSHOT, DEFAULT_TAGS, Profile, VIOLATIONS, EMOTIONS } from "@/lib/types";
 import { backend } from "@/lib/data/backend";
@@ -398,4 +399,15 @@ export function useAllTags(): string[] {
   const used = new Set<string>([...DEFAULT_TAGS, ...custom]);
   trades.forEach((t) => normalizeTags(t.tags).forEach((tag) => used.add(tag)));
   return Array.from(used).sort();
+}
+
+
+/**
+ * Visible trades with multi-account copies of the same idea collapsed into one.
+ * Use for anything that counts or scores trades (win rate, streaks, expectancy);
+ * use useVisibleTrades() for per-execution lists and per-account views.
+ */
+export function useIdeaTrades(type: Trade["type"] = "live", stage: CapitalStage = "all"): Trade[] {
+  const visible = useVisibleTrades(type, stage);
+  return dedupeBySetup(visible);
 }

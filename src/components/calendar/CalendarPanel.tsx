@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useApp, useVisibleTrades, useDisplayCurrency } from "@/stores/useApp";
+import { useApp, useVisibleTrades, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
 import { Trade } from "@/lib/types";
 import { computeStats, fmtPct, fmtR, fmtMoney, signColor, fmtTradeR } from "@/lib/metrics";
 import { Button, Card, Modal, OutcomePill, Tabs } from "@/components/ui/primitives";
@@ -41,7 +41,7 @@ function DayTradesModal({ date, trades, onClose, onSelect, onReview, currency }:
 }
 
 export function CalendarPanel() {
-  const trades = useVisibleTrades();
+  const trades = useIdeaTrades();
   const reviews = useApp((s) => s.reviews);
   const currency = useDisplayCurrency();
   const [view, setView] = useState("Monthly");

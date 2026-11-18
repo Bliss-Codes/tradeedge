@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Trade, outcomeOf } from "@/lib/types";
-import { computeStats, equityCurve, fmtDate, fmtPF, fmtPct, fmtR, signColor } from "@/lib/metrics";
+import { computeStats, dedupeBySetup, equityCurve, fmtDate, fmtPF, fmtPct, fmtR, signColor } from "@/lib/metrics";
 import { computeEdgeScore } from "@/lib/score";
 import { Card, SectionTitle } from "@/components/ui/primitives";
 import { EdgeScoreCard } from "@/components/ui/EdgeScoreCard";
@@ -34,7 +34,7 @@ export default function SharedJournalPage() {
     return () => { live = false; };
   }, [params.token]);
 
-  const trades = data?.trades ?? [];
+  const trades = useMemo(() => dedupeBySetup(data?.trades ?? []), [data]);
   const stats = useMemo(() => computeStats(trades), [trades]);
   const score = useMemo(() => computeEdgeScore(trades), [trades]);
   const curve = useMemo(() => equityCurve(trades, "rr"), [trades]);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useVisibleTrades, useDisplayCurrency } from "@/stores/useApp";
+import { useVisibleTrades, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
 import { statsByGroup, computeStats, fmtR, fmtMoney, fmtPct, signColor } from "@/lib/metrics";
 import { Card, EmptyState, SectionTitle, Stat, Tabs } from "@/components/ui/primitives";
 import { GroupTable } from "@/components/ui/GroupTable";
@@ -9,7 +9,7 @@ import { BarRow } from "@/components/charts/EquityCurve";
 import { DivergingBars, Donut, DivergingRow } from "@/components/charts/Primitives";
 
 export default function PsychologyPage() {
-  const trades = useVisibleTrades();
+  const trades = useIdeaTrades();
   const currency = useDisplayCurrency();
   const [view, setView] = useState("Before entry");
 

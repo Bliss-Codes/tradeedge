@@ -595,41 +595,94 @@ export function isoWeekKey(d: Date): string {
 }
 
 
+/** Executions of one idea on different accounts are at most this far apart in entry time. */
+export const IDEA_WINDOW_MS = 15 * 60 * 1000;
+/** ...and entered at (nearly) the same price: 0.15% of price. */
+const IDEA_PRICE_TOL = 0.0015;
+
 /**
- * Collapse multi-account executions of one setup into a single representative
- * trade, so edge metrics (win rate, expectancy, R) reflect IDEAS, not fills.
+ * Which "idea" each trade belongs to (tradeId → key).
+ * - An explicit setupId always wins (trades logged together on several accounts).
+ * - Otherwise executions are linked automatically when they are the same pair,
+ *   direction and type, were entered within IDEA_WINDOW_MS at about the same price,
+ *   and sit on DIFFERENT accounts. Two entries on the same account are never merged.
+ * Nothing is written to storage; this is computed on read.
+ */
+export function ideaKeys(trades: Trade[]): Map<string, string> {
+  const keys = new Map<string, string>();
+  type Cluster = { key: string; pair: string; dir: string; type: string; t0: number; entry?: number; accounts: Set<string> };
+  const clusters: Cluster[] = [];
+  const sorted = [...trades].sort((a, b) => a.date.localeCompare(b.date));
+  for (const t of sorted) {
+    if (t.setupId) { keys.set(t.id, t.setupId); continue; }
+    const ts = new Date(t.date).getTime();
+    let hit: Cluster | undefined;
+    if (Number.isFinite(ts)) {
+      // clusters are created in time order, so only the recent tail can still match
+      for (let i = clusters.length - 1; i >= 0; i--) {
+        const c = clusters[i];
+        if (ts - c.t0 > IDEA_WINDOW_MS) break;
+        if (c.pair !== t.pair || c.dir !== t.direction || c.type !== t.type || c.accounts.has(t.accountId)) continue;
+        if (c.entry != null && t.entry != null && Math.abs(c.entry - t.entry) > Math.abs(c.entry) * IDEA_PRICE_TOL) continue;
+        hit = c;
+        break;
+      }
+    }
+    if (hit) {
+      hit.accounts.add(t.accountId);
+      keys.set(t.id, hit.key);
+    } else {
+      const key = `auto:${t.id}`;
+      keys.set(t.id, key);
+      if (Number.isFinite(ts)) clusters.push({ key, pair: t.pair, dir: t.direction, type: t.type, t0: ts, entry: t.entry, accounts: new Set([t.accountId]) });
+    }
+  }
+  return keys;
+}
+
+/**
+ * Collapse multi-account executions of one idea into a single representative
+ * trade, so edge metrics (win rate, expectancy, streaks, sample size) reflect
+ * IDEAS, not fills. One loss copied to 3 accounts is one loss, not three.
  *
- * - Trades sharing a setupId become one entry.
  * - R is averaged across the executions (they should be near-identical).
- * - P&L is summed on purpose: the money really was made on every account, so
- *   money totals stay identical in both counting modes. Only the edge stats
- *   (win rate, expectancy, sample size) collapse to one data point.
- * - Trades without a setupId are untouched.
+ * - P&L is summed on purpose: the money really moved on every account, so money
+ *   totals stay identical either way. Only the counts and edge stats collapse.
+ * - Trades that are alone in their idea are returned untouched.
  */
 export function dedupeBySetup(trades: Trade[]): Trade[] {
+  const keys = ideaKeys(trades);
   const groups = new Map<string, Trade[]>();
-  const singles: Trade[] = [];
   for (const t of trades) {
-    if (!t.setupId) { singles.push(t); continue; }
-    const g = groups.get(t.setupId);
-    if (g) g.push(t); else groups.set(t.setupId, [t]);
+    const k = keys.get(t.id) ?? `auto:${t.id}`;
+    const g = groups.get(k);
+    if (g) g.push(t); else groups.set(k, [t]);
   }
-  const merged: Trade[] = [];
+  const out: Trade[] = [];
   for (const g of groups.values()) {
+    if (g.length === 1) { out.push(g[0]); continue; }
     const first = [...g].sort((a, b) => a.date.localeCompare(b.date))[0];
     const known = g.filter(hasR);
     const avgR = known.length ? known.reduce((s, t) => s + t.rr, 0) / known.length : 0;
-    merged.push({ ...first, rr: avgR, rrUnknown: known.length === 0 ? true : undefined, pnl: g.reduce((s, t) => s + t.pnl, 0) });
+    out.push({ ...first, rr: avgR, rrUnknown: known.length === 0 ? true : undefined, pnl: g.reduce((s, t) => s + t.pnl, 0) });
   }
-  return [...singles, ...merged].sort((a, b) => b.date.localeCompare(a.date));
+  return out.sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** How many raw executions map to how many distinct setups. */
+/** How many raw executions map to how many distinct ideas. */
 export function setupCounts(trades: Trade[]): { executions: number; setups: number } {
-  const ids = new Set<string>();
-  let loose = 0;
-  for (const t of trades) { if (t.setupId) ids.add(t.setupId); else loose++; }
-  return { executions: trades.length, setups: ids.size + loose };
+  const keys = ideaKeys(trades);
+  return { executions: trades.length, setups: new Set(keys.values()).size };
+}
+
+/** tradeId → how many executions (accounts) share its idea. Only entries with size > 1 are present. */
+export function ideaGroupSizes(trades: Trade[]): Map<string, number> {
+  const keys = ideaKeys(trades);
+  const counts = new Map<string, number>();
+  for (const k of keys.values()) counts.set(k, (counts.get(k) ?? 0) + 1);
+  const out = new Map<string, number>();
+  for (const [id, k] of keys) { const n = counts.get(k) ?? 1; if (n > 1) out.set(id, n); }
+  return out;
 }
 
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useRef, useEffect } from "react";
-import { useApp, useVisibleTrades, uid, useDisplayCurrency } from "@/stores/useApp";
+import { useApp, useVisibleTrades, useIdeaTrades, uid, useDisplayCurrency } from "@/stores/useApp";
 import { Strategy, CustomFieldDef, FieldType } from "@/lib/types";
 import { computeStats, fmtPF, fmtPct, fmtR, fmtMoney, signColor } from "@/lib/metrics";
 import { Button, Card, EmptyState, Field, Input, Modal, Select, TagChip, Textarea } from "@/components/ui/primitives";
@@ -145,7 +145,7 @@ function StrategyModal({ open, onClose, existing }: { open: boolean; onClose: ()
 export default function StrategiesPage() {
   const strategies = useApp((s) => s.strategies);
   const deleteStrategy = useApp((s) => s.deleteStrategy);
-  const trades = useVisibleTrades();
+  const trades = useIdeaTrades();
   const currency = useDisplayCurrency();
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Strategy | null>(null);
