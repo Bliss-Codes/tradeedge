@@ -8,6 +8,7 @@ import { supabase } from "@/lib/supabase/client";
 import { Button, Field, Input, NumberInput, Select } from "@/components/ui/primitives";
 import { useMt5Links, linkState } from "@/lib/useMt5Links";
 import { Mt5StatusPill, timeAgo } from "@/components/accounts/Mt5Status";
+import { ReportImporter } from "@/components/accounts/ReportImporter";
 
 type View = "choose" | "file" | "mt5";
 const NEW = "__new__";
@@ -45,18 +46,19 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function ConnectDrawer({ open, onClose, onManual, initialAccountId }: {
+export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initialView }: {
   open: boolean;
   onClose: () => void;
   onManual: () => void;
   initialAccountId?: string | null;
+  initialView?: View;
 }) {
   const accounts = useApp((s) => s.accounts).filter((a) => !a.archived);
   const addAccount = useApp((s) => s.addAccount);
   const importTrades = useApp((s) => s.importTrades);
   const { links, refresh, available, error } = useMt5Links(4000);
 
-  const [view, setView] = useState<View>(initialAccountId ? "mt5" : "choose");
+  const [view, setView] = useState<View>(initialView ?? (initialAccountId ? "mt5" : "choose"));
   const [pick, setPick] = useState<string>(initialAccountId ?? accounts[0]?.id ?? NEW);
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("Funded");
@@ -69,12 +71,12 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId }: {
 
   useEffect(() => {
     if (!open) return;
-    setView(initialAccountId ? "mt5" : "choose");
+    setView(initialView ?? (initialAccountId ? "mt5" : "choose"));
     setPick(initialAccountId ?? accounts[0]?.id ?? NEW);
     setMsg(null);
     setLinkedAccountId(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialAccountId]);
+  }, [open, initialAccountId, initialView]);
 
   // Is the server able to receive syncs (service-role key set)?
   useEffect(() => {
@@ -166,7 +168,7 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId }: {
     download("TradeEdgeSync.mq5", out);
   };
 
-  const title = view === "choose" ? "Add account" : view === "file" ? "Upload a file" : "Connect MetaTrader 5";
+  const title = view === "choose" ? "Add account" : view === "file" ? "Import MT5 history" : "Auto-sync with an EA";
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
@@ -183,21 +185,13 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId }: {
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {view === "choose" && (
             <>
-              <Option title="Connect MetaTrader 5" badge="Auto-sync" body="Closed trades flow in on their own. Download a ready-made EA, no fields to fill in." onClick={() => setView("mt5")} />
-              <Option title="Upload a file" body="Import a CSV of past trades. Pick a start date so old history doesn't flood the account." onClick={() => setView("file")} />
+              <Option title="Import MT5 history" badge="Recommended" body="Upload the report from MT5 (any number of accounts, one desktop MT5). You get the real P&L, lots, stops and times, and your notes are kept." onClick={() => setView("file")} />
+              <Option title="Auto-sync with an EA" badge="Advanced" body="An Expert Advisor sends closed trades live. Needs MT5 desktop open and logged in for each account." onClick={() => setView("mt5")} />
               <Option title="Create manually" body="Make an empty account and log trades yourself." onClick={() => { onClose(); onManual(); }} />
             </>
           )}
 
-          {view === "file" && (
-            <>
-              {picker}
-              <Field label="Start date (optional)"><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></Field>
-              <Field label="CSV file"><input id="csvfile" type="file" accept=".csv,text/csv" className="block w-full text-sm text-mute file:mr-3 file:rounded-lg file:border-0 file:bg-surface file:px-3 file:py-2 file:text-sm file:text-ink" /></Field>
-              <p className="text-xs text-mute">Needs columns for date, pair, direction and either rr or pnl. Use Settings → Export trades (CSV) as a template.</p>
-              <Button disabled={busy} onClick={() => doImport((document.getElementById("csvfile") as HTMLInputElement | null)?.files?.[0])}>{busy ? "Importing…" : "Import trades"}</Button>
-            </>
-          )}
+          {view === "file" && <ReportImporter initialAccountId={initialAccountId} onClose={onClose} />}
 
           {view === "mt5" && (
             <>

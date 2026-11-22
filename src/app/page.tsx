@@ -183,6 +183,7 @@ function CapitalSplit({ currency }: { currency: string }) {
 
 export default function DashboardPage() {
   const trades = useIdeaTrades();
+  const pendingReview = useApp((s) => s.trades.filter((t) => t.needsReview && t.type === "live").length);
   const currency = useDisplayCurrency();
   const hasAnyData = useApp((s) => s.trades.length > 0 || s.accounts.length > 0);
   const loadSample = useApp((s) => s.loadSampleData);
@@ -303,6 +304,17 @@ export default function DashboardPage() {
         <div className="lg:col-span-2"><InsightsPanel insights={insights} /></div>
         <EdgeScoreCard score={edgeScore} />
       </div>
+
+      {/* Imported trades waiting for their review */}
+      {pendingReview > 0 && (
+        <Card className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+          <div>
+            <div className="text-sm font-medium text-ink">{pendingReview} imported trade{pendingReview === 1 ? "" : "s"} need your review</div>
+            <p className="text-sm text-mute">MT5 gave us the numbers. Add the emotion, whether you followed your plan, and why you took it. That is where the improving happens.</p>
+          </div>
+          <Link href="/journal?review=1"><Button>Review now</Button></Link>
+        </Card>
+      )}
 
       {/* Daily review nudge */}
       {!reviewedToday && (

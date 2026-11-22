@@ -312,7 +312,7 @@ export function TradeModal({
 
     setSaving(true);
     try {
-      const final: Trade = { ...t, pair: t.pair.trim().toUpperCase() };
+      const final: Trade = { ...t, pair: t.pair.trim().toUpperCase(), needsReview: undefined };
 
       if (existing) {
         updateTrade(final);

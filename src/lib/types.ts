@@ -133,6 +133,10 @@ export interface Account {
   propFirm?: string;
   currency: string;
   archived?: boolean; // hidden from active views; trades preserved for review
+  /** MT5 login number, learned from an imported report so the next one auto-matches. */
+  mt5Login?: string;
+  /** Last MT5 history import for this account. */
+  lastImport?: { at: string; positions: number; netPnl: number; from: string; to: string; reportNet?: number };
   dailyLossLimit?: number; // max loss allowed in one day (account currency)
   maxDrawdownLimit?: number; // max peak-to-trough drawdown (account currency)
   /** Challenge Mode config (see lib/challenge.ts) — rides along in the jsonb snapshot. */
@@ -227,6 +231,16 @@ export interface Trade {
    * running 3 accounts inflates your sample 3x and overstates confidence.
    */
   setupId?: string;
+  /** Position id from an MT5 history report (login-position). Re-imports match on it. */
+  externalId?: string;
+  /** Where the numbers came from. "mt5-report" rows carry MT5's real P&L, lots and times. */
+  source?: "mt5-report";
+  /** Close time (ISO, UTC) when known, from an MT5 report. */
+  closeDate?: string;
+  commission?: number;
+  swap?: number;
+  /** Imported and not yet looked at: tag the emotion, plan and reason in your review. */
+  needsReview?: boolean;
   createdAt: string;
 }
 

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { MultiFilterPill } from "@/components/ui/MultiFilterPill";
+import { RiskSpirals } from "@/components/analytics/RiskSpirals";
 import { useApp, useVisibleTrades, useDisplayCurrency, CapitalStage, stageOf } from "@/stores/useApp";
 import { isoWeekKey, dedupeBySetup, setupCounts } from "@/lib/metrics";
 import {
@@ -60,6 +61,7 @@ const TABS = [
   "Grades",
   "Execution",
   "Violations",
+  "Risk spirals",
 ];
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -1255,6 +1257,8 @@ export default function AnalyticsPage() {
           <GroupTable rows={byStrategy} keyLabel="Strategy" currency={currency} />
         </Card>
       )}
+
+      {tab === "Risk spirals" && <RiskSpirals trades={scoped} accounts={accounts} currency={currency} />}
 
       {tab === "Accounts" && (
         <Card>

@@ -1,6 +1,7 @@
 "use client";
 
 import { dedupeBySetup } from "@/lib/metrics";
+import type { ImportPlan } from "@/lib/mt5report";
 import { create } from "zustand";
 import { Account, MissedTrade, Snapshot, Strategy, Trade, DayReview, EMPTY_SNAPSHOT, DEFAULT_TAGS, Profile, VIOLATIONS, EMOTIONS } from "@/lib/types";
 import { backend } from "@/lib/data/backend";
@@ -65,6 +66,8 @@ interface AppState extends Snapshot {
   updateTrade: (t: Trade) => void;
   deleteTrades: (ids: string[]) => void;
   importTrades: (ts: Trade[]) => void;
+  /** Apply an MT5 history import: new trades in, matched trades refreshed (your notes kept), account remembers its login. */
+  applyMt5Import: (accountId: string, plan: ImportPlan, meta: { login?: string; reportNet?: number }) => void;
 
   addAccount: (a: Account) => void;
   updateAccount: (a: Account) => void;
@@ -204,6 +207,23 @@ export const useApp = create<AppState>((set, get) => ({
     const clean = ts.map((t) => ({ ...t, tags: normalizeTags(t.tags) }));
     set((s) => ({ trades: [...clean, ...s.trades] }));
     reportSync(backend.upsertTrades(clean));
+  },
+
+  applyMt5Import: (accountId, plan, meta) => {
+    const byId = new Map(plan.updates.map((t) => [t.id, { ...t, tags: normalizeTags(t.tags) }]));
+    const fresh = plan.creates.map((t) => ({ ...t, tags: normalizeTags(t.tags) }));
+    set((s) => ({ trades: [...fresh, ...s.trades.map((t) => byId.get(t.id) ?? t)] }));
+    reportSync(backend.upsertTrades([...fresh, ...byId.values()]));
+    const acct = get().accounts.find((a) => a.id === accountId);
+    if (acct) {
+      const next: Account = {
+        ...acct,
+        mt5Login: meta.login ?? acct.mt5Login,
+        lastImport: { at: new Date().toISOString(), positions: plan.created + plan.adopted + plan.refreshed, netPnl: plan.netPnl, from: plan.from, to: plan.to, reportNet: meta.reportNet },
+      };
+      set((s) => ({ accounts: s.accounts.map((x) => (x.id === accountId ? next : x)) }));
+      reportSync(backend.upsertAccount(next));
+    }
   },
 
   addAccount: (a) => {

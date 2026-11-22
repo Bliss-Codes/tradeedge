@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { fetchAllData } from "@/lib/mcp/data";
 
 /**
  * Public, read-only journal snapshot for a share token.
@@ -22,16 +23,20 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
   if (share.expires_at && new Date(share.expires_at).getTime() < Date.now()) return notFound();
 
   const uid = share.user_id as string;
-  const [tradesRes, acctRes, stratRes] = await Promise.all([
-    supabase.from("trades").select("data").eq("user_id", uid).limit(5000),
-    supabase.from("accounts").select("data").eq("user_id", uid),
-    supabase.from("strategies").select("data").eq("user_id", uid),
-  ]);
-  if (tradesRes.error || acctRes.error || stratRes.error) return notFound();
+  let tradeRows: Record<string, unknown>[], acctRows: unknown[], stratRows: unknown[];
+  try {
+    [tradeRows, acctRows, stratRows] = await Promise.all([
+      fetchAllData<Record<string, unknown>>(supabase, "trades", uid),
+      fetchAllData<unknown>(supabase, "accounts", uid),
+      fetchAllData<unknown>(supabase, "strategies", uid),
+    ]);
+  } catch {
+    return notFound();
+  }
 
   const hideMoney = share.hide_money !== false;
-  const trades = (tradesRes.data ?? [])
-    .map((r) => r.data as Record<string, unknown> & { accountId?: string; pnl?: number })
+  const trades = tradeRows
+    .map((r) => r as Record<string, unknown> & { accountId?: string; pnl?: number })
     .filter((t) => !share.account_id || t.accountId === share.account_id)
     .map((t) => {
       const { beforeImageIds, afterImageIds, ...rest } = t as Record<string, unknown>;
@@ -47,14 +52,10 @@ export async function GET(_req: NextRequest, { params }: { params: { token: stri
       return out;
     });
 
-  const accounts = (acctRes.data ?? [])
-    .map((r) => r.data as { id: string; name: string; type: string })
+  const accounts = (acctRows as { id: string; name: string; type: string }[])
     .filter((a) => !share.account_id || a.id === share.account_id)
     .map((a) => ({ id: a.id, name: a.name, type: a.type }));
-  const strategies = (stratRes.data ?? []).map((r) => {
-    const s = r.data as { id: string; name: string };
-    return { id: s.id, name: s.name };
-  });
+  const strategies = (stratRows as { id: string; name: string }[]).map((s) => ({ id: s.id, name: s.name }));
 
   return NextResponse.json(
     { label: share.label ?? "Shared journal", hideMoney, trades, accounts, strategies },

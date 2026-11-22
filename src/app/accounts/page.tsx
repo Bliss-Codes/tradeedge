@@ -124,7 +124,7 @@ export default function AccountsPage() {
   const updateAccount = useApp((s) => s.updateAccount);
   const setSelected = useApp((s) => s.setSelectedAccount);
   const { byAccount } = useMt5Links();
-  const [drawer, setDrawer] = useState<{ open: boolean; accountId: string | null }>({ open: false, accountId: null });
+  const [drawer, setDrawer] = useState<{ open: boolean; accountId: string | null; view?: "choose" | "file" | "mt5" }>({ open: false, accountId: null });
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
   const [confirming, setConfirming] = useState<Account | null>(null);
@@ -138,10 +138,10 @@ export default function AccountsPage() {
     const st = computeStats(own);
     const link = byAccount.get(a.id);
     const state = linkState(link);
-    const isMt5 = Boolean(link) || own.some((t) => t.tags.includes("mt5-sync"));
+    const isMt5 = Boolean(link) || own.some((t) => t.tags.includes("mt5-sync")) || Boolean(a.lastImport);
     const equity = link?.balance != null && state !== "none" ? link.balance : a.balance + st.netPnl;
     const lastTrade = own.reduce<string | null>((m, t) => (!m || t.createdAt > m ? t.createdAt : m), null);
-    const updated = link?.last_seen ?? lastTrade;
+    const updated = link?.last_seen ?? a.lastImport?.at ?? lastTrade;
     return (
       <tr key={a.id} className={`border-t border-edge ${a.archived ? "opacity-70" : ""}`}>
         <td className="py-3 pr-3">
@@ -152,7 +152,7 @@ export default function AccountsPage() {
           </div>
         </td>
         <td className="pr-3"><span className="rounded-md bg-surface px-2 py-0.5 text-xs text-sub">{isMt5 ? "MT5" : "Manual"}</span></td>
-        <td className="pr-3">{isMt5 ? <Mt5StatusPill state={state} /> : <span className="text-xs text-mute">—</span>}</td>
+        <td className="pr-3">{link ? <Mt5StatusPill state={state} /> : a.lastImport ? <span className="text-xs text-sub" title={`${a.lastImport.positions} positions imported`}>Imported {timeAgo(a.lastImport.at)}</span> : <span className="text-xs text-mute">—</span>}</td>
         <td className="pr-3 font-mono text-sm text-ink">{fmtMoney(equity, a.currency)}</td>
         <td className={`pr-3 font-mono text-sm ${signColor(st.netPnl)}`}>{fmtMoney(st.netPnl, a.currency)}</td>
         <td className="pr-3 text-sm text-sub">{st.total}{st.total ? <span className="text-xs text-mute"> · {fmtPct(st.winRate)}</span> : null}</td>
@@ -163,7 +163,8 @@ export default function AccountsPage() {
           <RowMenu
             items={[
               { label: "Review trades", onClick: () => setSelected(a.id) },
-              { label: isMt5 && state !== "online" ? "Reconnect MT5" : isMt5 ? "MT5 details" : "Connect MT5", onClick: () => setDrawer({ open: true, accountId: a.id }) },
+              { label: "Import MT5 report", onClick: () => setDrawer({ open: true, accountId: a.id, view: "file" }) },
+              { label: link ? (state === "online" ? "EA sync details" : "Reconnect EA sync") : "Set up EA sync", onClick: () => setDrawer({ open: true, accountId: a.id, view: "mt5" }) },
               { label: "Edit", onClick: () => setEditing(a) },
               a.archived ? { label: "Restore", onClick: () => updateAccount({ ...a, archived: false }) } : { label: "Archive", onClick: () => updateAccount({ ...a, archived: true }) },
               { label: "Delete…", onClick: () => setConfirming(a), danger: true },
@@ -194,8 +195,11 @@ export default function AccountsPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-mute">Connect MT5 for automatic sync, upload a CSV, or create an account by hand. Archive finished accounts to keep their history.</p>
-        <Button onClick={() => setDrawer({ open: true, accountId: null })}>Add account</Button>
+        <p className="text-sm text-mute">Import your MT5 history for the real numbers on every account. Archive finished accounts to keep their history.</p>
+        <div className="flex gap-2">
+          <Button variant="subtle" onClick={() => setDrawer({ open: true, accountId: null })}>Add account</Button>
+          <Button onClick={() => setDrawer({ open: true, accountId: null, view: "file" })}>Import MT5 history</Button>
+        </div>
       </div>
 
       {accounts.length === 0 ? (
@@ -220,7 +224,7 @@ export default function AccountsPage() {
         </>
       )}
 
-      <ConnectDrawer key={drawer.accountId ?? "new"} open={drawer.open} initialAccountId={drawer.accountId} onClose={() => setDrawer({ open: false, accountId: null })} onManual={() => setCreateOpen(true)} />
+      <ConnectDrawer key={`${drawer.accountId ?? "new"}-${drawer.view ?? "choose"}`} open={drawer.open} initialAccountId={drawer.accountId} initialView={drawer.view} onClose={() => setDrawer({ open: false, accountId: null })} onManual={() => setCreateOpen(true)} />
       {createOpen && <AccountModal open onClose={() => setCreateOpen(false)} />}
       {editing && <AccountModal open onClose={() => setEditing(null)} existing={editing} />}
       {confirming && (

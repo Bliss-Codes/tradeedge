@@ -116,6 +116,10 @@ function JournalInner() {
   };
   const [q, setQ] = useState("");
   const [pair, setPair] = useState("");
+  const [reviewOnly, setReviewOnly] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("review") === "1") setReviewOnly(true);
+  }, []);
   const [session, setSession] = useState("");
   const [strategy, setStrategy] = useState("");
   const [outcome, setOutcome] = useState("");
@@ -145,6 +149,7 @@ function JournalInner() {
         const hay = `${t.pair} ${t.notes ?? ""} ${t.thesis ?? ""} ${t.lessons ?? ""} ${t.tags.join(" ")}`.toLowerCase();
         if (!hay.includes(needle)) return false;
       }
+      if (reviewOnly && !t.needsReview) return false;
       if (pair && t.pair !== pair) return false;
       if (session && t.session !== session) return false;
       if (strategy && t.strategyId !== strategy) return false;
@@ -161,7 +166,8 @@ function JournalInner() {
       return v * dir;
     });
     return list;
-  }, [trades, q, pair, session, strategy, outcome, tag, range, sort, dir]);
+  }, [trades, q, reviewOnly, pair, session, strategy, outcome, tag, range, sort, dir]);
+  const reviewCount = useMemo(() => trades.filter((t) => t.needsReview).length, [trades]);
 
   const detail = trades.find((t) => t.id === detailId) ?? null;
   /** Step through the same filtered, sorted list the user is looking at. */
@@ -211,6 +217,11 @@ function JournalInner() {
             {checked.size > 0 && (
               <Button variant="danger" onClick={() => setDeleteTarget(Array.from(checked))}>
                 Delete {checked.size}
+              </Button>
+            )}
+            {(reviewCount > 0 || reviewOnly) && (
+              <Button variant={reviewOnly ? undefined : "subtle"} onClick={() => setReviewOnly((v) => !v)}>
+                Needs review ({reviewCount})
               </Button>
             )}
             {lastTrade && (

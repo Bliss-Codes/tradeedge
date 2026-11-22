@@ -7,6 +7,7 @@ import { clearImages } from "@/lib/data/images";
 import { Button, Card, Modal, SectionTitle } from "@/components/ui/primitives";
 import { Snapshot } from "@/lib/types";
 import { MentorShare } from "@/components/settings/MentorShare";
+import { AiAccess } from "@/components/settings/AiAccess";
 
 export default function SettingsPage() {
   const state = useApp();
@@ -62,6 +63,8 @@ export default function SettingsPage() {
       </Card>
 
       <MentorShare />
+
+      <AiAccess />
 
       <Card>
         <SectionTitle>Export</SectionTitle>
