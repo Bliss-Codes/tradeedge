@@ -64,6 +64,15 @@ const TABS = [
   "Risk spirals",
 ];
 
+/** Two-level navigation: five sections, each grouping the existing analysis views. */
+const SECTIONS: Record<string, string[]> = {
+  Overview: ["Overview"],
+  Breakdown: ["Breakdowns", "Pairs", "Sessions", "Strategies", "Accounts", "Tags", "Timing"],
+  Execution: ["Exits", "Execution", "Grades"],
+  Risk: ["Risk spirals"],
+  Behavior: ["Quality", "Violations"],
+};
+
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function hourLabel(h: number): string {
@@ -274,7 +283,7 @@ function FilterPill({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`appearance-none rounded-full border py-1.5 pl-3.5 pr-8 text-xs outline-none transition ${
+        className={`appearance-none rounded-[10px] border py-1.5 pl-3.5 pr-8 text-xs outline-none transition ${
           active ? "border-accent/60 bg-accent/10 text-accent" : "border-edge bg-card text-sub hover:border-mute/50"
         }`}
       >
@@ -705,14 +714,14 @@ export default function AnalyticsPage() {
           bar stays quiet until you use it. */}
       <div className="analytics-header flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-[28px]">Analytics</h1>
-          <p className="mt-1 text-xs text-mute">Review performance, execution quality, and where your edge is strongest.</p>
+          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">Analytics</h1>
+          <p className="mt-1 text-[13px] text-mute">Review performance, execution quality, and where your edge is strongest.</p>
         </div>
         <div className="analytics-summary font-mono text-[11px] text-mute">{trades.length} trades in view</div>
       </div>
 
       <div className="analytics-filter-shell flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-        <div className="flex rounded-full border border-edge p-0.5">
+        <div className="flex rounded-[10px] border border-edge p-0.5">
           {([
             ["live", "Live"],
             ["backtest", "Backtest"],
@@ -721,7 +730,7 @@ export default function AnalyticsPage() {
             <button
               key={v}
               onClick={() => setDataset(v)}
-              className={`rounded-full px-3 py-1 text-xs transition ${
+              className={`rounded-[10px] px-3 py-1 text-xs transition ${
                 dataset === v ? "bg-surface text-ink" : "text-mute hover:text-sub"
               }`}
             >
@@ -732,7 +741,7 @@ export default function AnalyticsPage() {
         </div>
 
         {dataset === "live" && (
-        <div className="flex rounded-full border border-edge p-0.5">
+        <div className="flex rounded-[10px] border border-edge p-0.5">
           {([
             ["all", "All"],
             ["funded", "Funded"],
@@ -741,7 +750,7 @@ export default function AnalyticsPage() {
             <button
               key={v}
               onClick={() => setStage(v)}
-              className={`rounded-full px-3 py-1 text-xs transition ${
+              className={`rounded-[10px] px-3 py-1 text-xs transition ${
                 stage === v ? "bg-surface text-ink" : "text-mute hover:text-sub"
               }`}
             >
@@ -797,7 +806,30 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      <Tabs tabs={TABS} active={tab} onChange={setTab} className="analytics-tabs flex-nowrap overflow-x-auto whitespace-nowrap" />
+      <div role="tablist" aria-label="Analytics sections" className="flex items-center gap-1 overflow-x-auto border-b border-edge">
+        {Object.keys(SECTIONS).map((sec) => {
+          const on = SECTIONS[sec].includes(tab);
+          return (
+            <button
+              key={sec}
+              role="tab"
+              aria-selected={on}
+              onClick={() => setTab(SECTIONS[sec][0])}
+              className={`-mb-px whitespace-nowrap border-b-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors ${on ? "border-accent text-ink" : "border-transparent text-mute hover:text-ink"}`}
+            >
+              {sec}
+            </button>
+          );
+        })}
+      </div>
+      {(SECTIONS[Object.keys(SECTIONS).find((k) => SECTIONS[k].includes(tab)) ?? "Overview"] ?? []).length > 1 && (
+        <Tabs
+          tabs={SECTIONS[Object.keys(SECTIONS).find((k) => SECTIONS[k].includes(tab)) ?? "Overview"]}
+          active={tab}
+          onChange={setTab}
+          className="analytics-tabs flex-nowrap overflow-x-auto whitespace-nowrap"
+        />
+      )}
 
       {hasLinked && countMode === "By setup" && (
         <p className="-mt-2 text-[11px] text-mute">

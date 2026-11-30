@@ -75,7 +75,7 @@ export function MultiFilterPill({
         onClick={toggleOpen}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`relative max-w-[16rem] truncate rounded-full border py-1.5 pl-3.5 pr-8 text-left text-xs outline-none transition ${
+        className={`relative max-w-[16rem] truncate rounded-[10px] border py-1.5 pl-3.5 pr-8 text-left text-xs outline-none transition ${
           active ? "border-accent/60 bg-accent/10 text-accent" : "border-edge bg-card text-sub hover:border-mute/50"
         }`}
       >

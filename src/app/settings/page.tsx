@@ -1,19 +1,35 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/stores/useApp";
 import { download, snapshotToJSON, tradesToCSV } from "@/lib/csv";
 import { clearImages } from "@/lib/data/images";
-import { Button, Card, Modal, SectionTitle } from "@/components/ui/primitives";
+import { Button, Card, Field, Input, Modal, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
 import { Snapshot } from "@/lib/types";
 import { MentorShare } from "@/components/settings/MentorShare";
 import { AiAccess } from "@/components/settings/AiAccess";
+
+function ThemeChoice() {
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  useEffect(() => {
+    try { setTheme((localStorage.getItem("theme") as "dark" | "light") || "dark"); } catch { /* storage blocked */ }
+  }, []);
+  const choose = (t: string) => {
+    const next = t === "Light" ? "light" : "dark";
+    setTheme(next);
+    try { localStorage.setItem("theme", next); } catch { /* storage blocked */ }
+    document.documentElement.setAttribute("data-theme", next);
+    document.documentElement.style.colorScheme = next;
+  };
+  return <Tabs tabs={["Dark", "Light"]} active={theme === "light" ? "Light" : "Dark"} onChange={choose} />;
+}
 
 export default function SettingsPage() {
   const state = useApp();
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [tab, setTab] = useState("General");
 
   const snapshot: Snapshot = {
     accounts: state.accounts,
@@ -42,7 +58,28 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="space-y-5">
+      <PageHeader title="Settings" description="Appearance, integrations and your data." />
+      <Tabs tabs={["General", "Integrations", "Data"]} active={tab} onChange={setTab} />
+      <div className="max-w-3xl space-y-5">
+        {tab === "General" && (
+          <>
+            <Card>
+              <SectionTitle>Profile</SectionTitle>
+              <Field label="Display name">
+                <Input value={state.profile?.displayName ?? ""} onChange={(e) => state.setProfile({ displayName: e.target.value || undefined })} placeholder="Trader" />
+              </Field>
+              <p className="mt-2 text-[12px] text-mute">Shown in the sidebar and in your dashboard greeting. Change your avatar by clicking it in the sidebar.</p>
+            </Card>
+            <Card>
+              <SectionTitle>Appearance</SectionTitle>
+              <ThemeChoice />
+              <p className="mt-2 text-[12px] text-mute">Both themes are designed, not inverted. The sidebar can be collapsed with the chevron next to the logo; your choice is remembered on this device.</p>
+            </Card>
+          </>
+        )}
+        {tab === "Integrations" && (
+          <>
       <Card>
         <SectionTitle>MT5 auto-sync</SectionTitle>
         <p className="mb-3 text-sm text-mute">
@@ -61,11 +98,12 @@ export default function SettingsPage() {
           ))}
         </div>
       </Card>
-
-      <MentorShare />
-
-      <AiAccess />
-
+            <MentorShare />
+            <AiAccess />
+          </>
+        )}
+        {tab === "Data" && (
+          <>
       <Card>
         <SectionTitle>Export</SectionTitle>
         <p className="mb-4 text-sm text-mute">Your data is yours. Take it anywhere, any time.</p>
@@ -82,7 +120,6 @@ export default function SettingsPage() {
         </div>
         <p className="mt-3 text-xs text-mute">The JSON file includes accounts, trades, strategies, missed trades, and tags. Screenshots aren&apos;t embedded in this file — when signed in they live in your private Supabase storage bucket (or in this browser in local mode), referenced by id.</p>
       </Card>
-
       <Card>
         <SectionTitle>Restore</SectionTitle>
         <p className="mb-4 text-sm text-mute">Restore from a full backup. This replaces everything currently in the journal.</p>
@@ -99,7 +136,6 @@ export default function SettingsPage() {
         />
         <Button variant="ghost" onClick={() => fileRef.current?.click()}>Choose backup file</Button>
       </Card>
-
       <Card>
         <SectionTitle>Data</SectionTitle>
         <div className="flex flex-wrap gap-2">
@@ -114,6 +150,9 @@ export default function SettingsPage() {
             : "TradeEdge is running in local mode — everything is stored in this browser. Add Supabase keys (see README) to sync to the cloud and sign in across devices. No code changes needed; the data layer is already abstracted behind a backend interface."}
         </p>
       </Card>
+          </>
+        )}
+      </div>
 
       {msg && <p className="text-sm text-sub">{msg}</p>}
 

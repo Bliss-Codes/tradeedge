@@ -271,9 +271,9 @@ export default function ReviewsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs tabs={["Weekly", "Monthly"]} active={view} onChange={(v) => setView(v)} />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" onClick={() => move(-1)}>←</Button>
-          <span className="min-w-48 text-center text-sm font-medium text-ink">{label}</span>
+          <span className="min-w-36 text-center text-sm font-medium text-ink sm:min-w-48">{label}</span>
           <Button variant="ghost" onClick={() => move(1)}>→</Button>
           <Button variant="subtle" onClick={() => setCursor(new Date())}>This {view === "Weekly" ? "week" : "month"}</Button>
         </div>

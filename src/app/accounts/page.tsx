@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useApp, uid } from "@/stores/useApp";
 import { Account, ACCOUNT_TYPES, AccountType } from "@/lib/types";
 import { computeStats, fmtMoney, fmtPct, fmtR, signColor } from "@/lib/metrics";
-import { Button, Card, EmptyState, Field, Input, Modal, NumberInput, Select } from "@/components/ui/primitives";
+import { Button, Card, EmptyState, Field, Input, Modal, NumberInput, PageHeader, Select } from "@/components/ui/primitives";
 import { ConnectDrawer } from "@/components/accounts/ConnectDrawer";
 import { Mt5StatusPill, timeAgo } from "@/components/accounts/Mt5Status";
 import { useMt5Links, linkState } from "@/lib/useMt5Links";
@@ -194,13 +194,16 @@ export default function AccountsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-mute">Import your MT5 history for the real numbers on every account. Archive finished accounts to keep their history.</p>
-        <div className="flex gap-2">
-          <Button variant="subtle" onClick={() => setDrawer({ open: true, accountId: null })}>Add account</Button>
-          <Button onClick={() => setDrawer({ open: true, accountId: null, view: "file" })}>Import MT5 history</Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Accounts"
+        description="Import your MT5 history for the real numbers on every account. Archive finished accounts to keep their history."
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => setDrawer({ open: true, accountId: null })}>Add account</Button>
+            <Button onClick={() => setDrawer({ open: true, accountId: null, view: "file" })}>Import MT5 history</Button>
+          </>
+        }
+      />
 
       {accounts.length === 0 ? (
         <EmptyState title="No accounts yet" body="Connect your MT5 account for automatic sync, or create one by hand. Every trade belongs to one account." action={<Button onClick={() => setDrawer({ open: true, accountId: null })}>Add account</Button>} />

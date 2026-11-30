@@ -5,13 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useApp, ALL_INCLUDING_ARCHIVED } from "@/stores/useApp";
 import { Modal } from "@/components/ui/primitives";
-import { fmtR, fmtTradeR } from "@/lib/metrics";
+import { fmtTradeR } from "@/lib/metrics";
 import { AuthScreen } from "@/components/layout/AuthScreen";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
-const NAV_GROUPS: { heading: string; items: { href: string; label: string; icon: string }[] }[] = [
+type NavItem = { href: string; label: string; icon: string };
+const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
   {
-    heading: "Menu",
+    heading: "Overview",
     items: [
       { href: "/", label: "Dashboard", icon: "M3 13h8V3H3v10zm10 8h8V11h-8v10zM3 21h8v-6H3v6zm10-18v6h8V3h-8z" },
       { href: "/journal", label: "Journal", icon: "M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5" },
@@ -22,10 +23,10 @@ const NAV_GROUPS: { heading: string; items: { href: string; label: string; icon:
     heading: "Trading",
     items: [
       { href: "/challenge", label: "Challenge", icon: "M12 22a10 10 0 100-20 10 10 0 000 20z M12 18a6 6 0 100-12 6 6 0 000 12z M12 14a2 2 0 100-4 2 2 0 000 4z" },
-      { href: "/calculator", label: "Calculator", icon: "M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z M7 7h10 M7 12h.01 M12 12h.01 M17 12h.01 M7 16h.01 M12 16h.01 M17 16h.01" },
-      { href: "/backtesting", label: "Backtesting", icon: "M12 8v4l3 3 M21 12a9 9 0 11-9-9c2.5 0 4.8 1 6.4 2.6L21 8" },
       { href: "/accounts", label: "Accounts", icon: "M21 12V7H5a2 2 0 010-4h14v4 M3 5v14a2 2 0 002 2h16v-5 M18 12a2 2 0 000 4h4v-4h-4z" },
       { href: "/strategies", label: "Strategies", icon: "M9 11l3 3L22 4 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" },
+      { href: "/backtesting", label: "Backtesting", icon: "M12 8v4l3 3 M21 12a9 9 0 11-9-9c2.5 0 4.8 1 6.4 2.6L21 8" },
+      { href: "/calculator", label: "Calculator", icon: "M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z M7 7h10 M7 12h.01 M12 12h.01 M17 12h.01 M7 16h.01 M12 16h.01 M17 16h.01" },
     ],
   },
   {
@@ -34,15 +35,22 @@ const NAV_GROUPS: { heading: string; items: { href: string; label: string; icon:
       { href: "/psychology", label: "Psychology", icon: "M9.5 2a5.5 5.5 0 00-5.5 5.5c0 1.6.7 3 1.8 4A5.5 5.5 0 009 21h6a5.5 5.5 0 003.2-9.5c1.1-1 1.8-2.4 1.8-4A5.5 5.5 0 0014.5 2c-1 0-1.9.3-2.5.7A4.5 4.5 0 009.5 2z" },
       { href: "/decisions", label: "Decisions", icon: "M9 11l3 3 8-8 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h9" },
       { href: "/reviews", label: "Reviews", icon: "M4 4h16v16H4z M9 9h6 M9 13h6 M9 17h4" },
-      { href: "/settings", label: "Settings", icon: "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" },
+      { href: "/missed", label: "Missed Trades", icon: "M12 22a10 10 0 100-20 10 10 0 000 20z M8 12h8 M12 8v8" },
     ],
   },
+  {
+    heading: "System",
+    items: [{ href: "/settings", label: "Settings", icon: "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" }],
+  },
 ];
-const NAV = NAV_GROUPS.flatMap((g) => g.items);
+/** Pages that draw their own PageHeader; every other page gets a consistent title from the shell. */
+const SELF_TITLED = new Set(["/", "/journal", "/analytics", "/accounts", "/missed", "/settings"]);
+const NAV = NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.heading })));
+const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
-function Icon({ d }: { d: string }) {
+function Icon({ d, size = 17 }: { d: string; size?: number }) {
   return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {d.split(" M").map((seg, i) => (
         <path key={i} d={(i === 0 ? "" : "M") + seg} />
       ))}
@@ -50,177 +58,155 @@ function Icon({ d }: { d: string }) {
   );
 }
 
-
-/** Sidebar profile: avatar, name, and plan chip. Click the avatar to change it. */
-function SidebarProfile() {
+/** Sidebar footer: avatar, name, email. Click the avatar to change it, the name to rename. */
+function SidebarProfile({ collapsed }: { collapsed: boolean }) {
   const profile = useApp((s) => s.profile);
   const setProfile = useApp((s) => s.setProfile);
   const user = useApp((s) => s.user);
-  const accounts = useApp((s) => s.accounts);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
-  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-
   const presetAvatars = Array.from({ length: 20 }, (_, i) => `/avatars/avatar-${i + 1}.jpg`);
-
   const name = profile?.displayName?.trim() || user?.email?.split("@")[0] || "Trader";
-  const funded = accounts.filter((a) => !a.archived && a.type === "Funded").length;
-  const chip = funded > 0 ? `${funded} funded` : "Free";
 
   const pickAvatar = (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > 512 * 1024) return; // keep the snapshot small
+    if (!file || file.size > 512 * 1024) return; // keep the snapshot small
     const reader = new FileReader();
     reader.onload = () => setProfile({ avatarDataUrl: String(reader.result) });
     reader.readAsDataURL(file);
   };
 
   return (
-    <div className="sidebar-profile border-b border-edge px-5 pb-5">
-      <div className="flex flex-col items-center text-center">
-        <div className="relative">
-          <button
-            onClick={() => setAvatarPickerOpen(true)}
-            className="group relative h-16 w-16 overflow-hidden rounded-full border border-edge bg-surface"
-            title="Choose avatar or upload a photo"
-          >
-            {profile?.avatarDataUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={profile.avatarDataUrl} alt={name} className="h-full w-full object-cover" />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center text-lg font-semibold text-mute">
-                {name.slice(0, 2).toUpperCase()}
-              </span>
-            )}
-            <span className="absolute inset-0 hidden items-center justify-center bg-bg/75 text-[10px] font-medium text-ink group-hover:flex">
-              Change
-            </span>
-          </button>
-          <span className="absolute -right-2 -top-1 rounded-full bg-accent px-2 py-0.5 text-[9px] font-semibold text-bg">
-            {chip}
-          </span>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              pickAvatar(e.target.files?.[0]);
-              setAvatarPickerOpen(false);
-            }}
-          />
-
-          {avatarPickerOpen && (
-            <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={() => setAvatarPickerOpen(false)}>
-              <div
-                className="w-full max-w-[560px] overflow-hidden rounded-2xl border border-edge bg-surface shadow-2xl"
-                onMouseDown={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between border-b border-edge px-5 py-4">
-                  <div>
-                    <div className="text-sm font-semibold text-ink">Choose your avatar</div>
-                    <div className="mt-0.5 text-[11px] text-mute">Pick an avatar or use your own photo.</div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAvatarPickerOpen(false)}
-                    className="rounded-lg px-2 py-1 text-sm text-mute hover:bg-bg hover:text-ink"
-                    aria-label="Close avatar picker"
-                  >
-                    ×
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-5 gap-3 p-5">
-                  {presetAvatars.map((src) => (
-                    <button
-                      key={src}
-                      type="button"
-                      onClick={() => {
-                        setProfile({ avatarDataUrl: src });
-                        setAvatarPickerOpen(false);
-                      }}
-                      className={`group relative aspect-square overflow-hidden rounded-full border-2 bg-bg transition-transform hover:scale-105 ${
-                        profile?.avatarDataUrl === src ? "border-accent ring-2 ring-accent/20" : "border-edge"
-                      }`}
-                      title="Select avatar"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src} alt="" className="h-full w-full object-cover" />
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center justify-between border-t border-edge px-5 py-4">
-                  <span className="text-[11px] text-mute">20 preset avatars</span>
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="rounded-lg border border-edge bg-bg px-3 py-2 text-xs font-medium text-ink hover:border-accent hover:text-accent"
-                  >
-                    Upload photo
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {editing ? (
-          <input
-            autoFocus
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={() => { setProfile({ displayName: draft.trim() || undefined }); setEditing(false); }}
-            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-            className="mt-2.5 w-full rounded-lg border border-edge bg-surface px-2 py-1 text-center text-sm text-ink outline-none"
-          />
+    <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}>
+      <button
+        onClick={() => setPickerOpen(true)}
+        className="group relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-edge bg-surface"
+        title="Choose avatar or upload a photo"
+        aria-label="Change avatar"
+      >
+        {profile?.avatarDataUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={profile.avatarDataUrl} alt={name} className="h-full w-full object-cover" />
         ) : (
-          <button
-            onClick={() => { setDraft(profile?.displayName ?? ""); setEditing(true); }}
-            className="mt-2.5 max-w-full truncate text-sm font-semibold text-ink hover:text-accent"
-            title="Rename"
-          >
-            {name}
-          </button>
+          <span className="flex h-full w-full items-center justify-center text-[11px] font-semibold text-mute">{name.slice(0, 2).toUpperCase()}</span>
         )}
-        {user?.email && <div className="mt-0.5 max-w-full truncate text-[10px] text-mute">{user.email}</div>}
-      </div>
+      </button>
+      {!collapsed && (
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <input
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={() => { setProfile({ displayName: draft.trim() || undefined }); setEditing(false); }}
+              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+              className="w-full rounded-md border border-edge bg-surface px-1.5 py-0.5 text-[13px] text-ink outline-none"
+              aria-label="Display name"
+            />
+          ) : (
+            <button onClick={() => { setDraft(profile?.displayName ?? ""); setEditing(true); }} className="block max-w-full truncate text-left text-[13px] font-medium text-ink hover:text-accent" title="Rename">
+              {name}
+            </button>
+          )}
+          {user?.email && <div className="truncate text-[11px] text-mute">{user.email}</div>}
+        </div>
+      )}
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pickAvatar(e.target.files?.[0]); setPickerOpen(false); }} />
+      {pickerOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={() => setPickerOpen(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Choose your avatar" className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-edge bg-card shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-edge px-5 py-4">
+              <div>
+                <div className="text-[15px] font-semibold text-ink">Choose your avatar</div>
+                <div className="mt-0.5 text-[12px] text-mute">Pick an avatar or use your own photo.</div>
+              </div>
+              <button type="button" onClick={() => setPickerOpen(false)} className="rounded-lg px-2 py-1 text-lg leading-none text-mute hover:bg-hover hover:text-ink" aria-label="Close avatar picker">×</button>
+            </div>
+            <div className="grid grid-cols-5 gap-3 p-5">
+              {presetAvatars.map((src) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => { setProfile({ avatarDataUrl: src }); setPickerOpen(false); }}
+                  className={`aspect-square overflow-hidden rounded-full border-2 bg-bg transition-transform hover:scale-105 ${profile?.avatarDataUrl === src ? "border-accent" : "border-edge"}`}
+                  title="Select avatar"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-between border-t border-edge px-5 py-3">
+              <span className="text-[12px] text-mute">20 preset avatars</span>
+              <button type="button" onClick={() => fileRef.current?.click()} className="h-8 rounded-[10px] border border-edge bg-surface px-3 text-[12px] font-medium text-ink hover:border-accent hover:text-accent">Upload photo</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function Sidebar() {
+/** Shared by the desktop sidebar and the mobile drawer. */
+function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void; showCollapse: boolean }) {
   const pathname = usePathname();
   return (
-    <aside className="app-sidebar fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col border-r border-edge lg:flex">
-      <div className="brand-row flex items-center gap-3 px-5 py-5">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="TradeEdge" className="brand-logo h-9 w-9 rounded-xl object-cover" />
-        <div>
-          <div className="text-sm font-semibold tracking-tight text-ink">TradeEdge</div>
-          <div className="text-[10px] uppercase tracking-widest text-mute">Journal &amp; Analytics</div>
-        </div>
+    <>
+      <div className={`flex h-14 shrink-0 items-center border-b border-edge ${collapsed ? "justify-center" : "justify-between px-4"}`}>
+        <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5" aria-label="TradeEdge home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" className="h-8 w-8 rounded-lg object-cover" />
+          {!collapsed && <span className="text-[15px] font-semibold tracking-tight text-ink">TradeEdge</span>}
+        </Link>
+        {!collapsed && showCollapse && (
+          <button onClick={onToggle} className="rounded-md p-1.5 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Collapse sidebar" title="Collapse sidebar">
+            <Icon d="M15 18l-6-6 6-6" size={16} />
+          </button>
+        )}
       </div>
-      <SidebarProfile />
-      <nav className="sidebar-nav flex-1 space-y-5 overflow-y-auto px-3 pb-4 pt-4">
+
+      <div className={`shrink-0 ${collapsed ? "px-3 pt-3" : "px-3 pt-3"}`}>
+        <Link
+          href="/journal?new=1"
+          onClick={onNavigate}
+          title="New trade"
+          className={`flex h-9 items-center justify-center gap-2 rounded-[10px] bg-accent text-[13px] font-semibold text-onaccent transition-colors hover:bg-accent/90 ${collapsed ? "w-full" : "w-full"}`}
+        >
+          <Icon d="M12 5v14 M5 12h14" size={15} />
+          {!collapsed && "New trade"}
+        </Link>
+      </div>
+
+      <nav aria-label="Main" className={`sidebar-nav flex-1 space-y-4 px-3 pb-3 pt-4 ${collapsed ? "overflow-visible" : "overflow-y-auto"}`}>
         {NAV_GROUPS.map((group) => (
           <div key={group.heading}>
-            <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-mute/70">{group.heading}</div>
+            {!collapsed ? (
+              <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-faint">{group.heading}</div>
+            ) : (
+              <div className="mx-2 mb-1.5 border-t border-edge/70" aria-hidden="true" />
+            )}
             <div className="space-y-0.5">
               {group.items.map((item) => {
-                const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                const active = isActive(pathname, item.href);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`nav-item relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150 ${
-                      active ? "nav-item-active bg-accent text-bg shadow-[0_8px_22px_-10px_rgb(var(--accent)/0.65)]" : "text-sub hover:bg-surface hover:text-ink"
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    title={collapsed ? item.label : undefined}
+                    className={`nav-item group flex h-9 items-center gap-3 rounded-[10px] text-[13px] font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-2.5"} ${
+                      active ? "nav-item-active bg-accent/10 text-ink" : "text-sub hover:bg-hover hover:text-ink"
                     }`}
                   >
-                    <Icon d={item.icon} />
-                    {item.label}
+                    <span className={active ? "text-accent" : "text-mute group-hover:text-sub"}><Icon d={item.icon} /></span>
+                    {!collapsed && item.label}
+                    {collapsed && (
+                      <span role="tooltip" className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg border border-edge bg-raised px-2.5 py-1.5 text-[12px] font-medium text-ink opacity-0 shadow-pop transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                        {item.label}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -228,16 +214,19 @@ function Sidebar() {
           </div>
         ))}
       </nav>
-      <div className="sidebar-footer px-3 pb-4">
-        <div className="sidebar-quick rounded-2xl p-4 text-bg" style={{ background: "linear-gradient(135deg, rgb(var(--ink)), rgb(var(--ink)/0.85))" }}>
-          <div className="text-sm font-semibold" style={{ color: "rgb(var(--card))" }}>Log faster</div>
-          <div className="mt-0.5 text-[11px]" style={{ color: "rgb(var(--mute))" }}>Record a trade in a few taps.</div>
-          <Link href="/journal?new=1" className="mt-3 flex items-center justify-center rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-bg">
-            + New trade
-          </Link>
+
+      <div className={`shrink-0 space-y-3 border-t border-edge p-3`}>
+        <SidebarProfile collapsed={collapsed} />
+        <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between"}`}>
+          <ThemeToggle />
+          {showCollapse && collapsed && (
+            <button onClick={onToggle} className="rounded-md p-1.5 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Expand sidebar" title="Expand sidebar">
+              <Icon d="M9 18l6-6-6-6" size={16} />
+            </button>
+          )}
         </div>
       </div>
-    </aside>
+    </>
   );
 }
 
@@ -260,22 +249,18 @@ function AccountSelector() {
     <select
       value={value}
       onChange={(e) => setSelected(e.target.value)}
-      className="max-w-[9.5rem] truncate rounded-xl border border-edge bg-card px-3 py-2 text-sm text-ink focus:border-accent/60 focus:outline-none sm:max-w-none"
+      className="h-9 max-w-[9.5rem] truncate rounded-[10px] border border-edge bg-card px-3 text-[13px] text-ink focus:border-accent/60 focus:outline-none sm:max-w-[16rem]"
       aria-label="Account"
     >
       <option value="all">All accounts (active)</option>
       {(archived.length > 0 || selected === ALL_INCLUDING_ARCHIVED) && <option value={ALL_INCLUDING_ARCHIVED}>All accounts (incl. archived)</option>}
       {active.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.name}
-        </option>
+        <option key={a.id} value={a.id}>{a.name}</option>
       ))}
       {archived.length > 0 && (
         <optgroup label="Archived">
           {archived.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
+            <option key={a.id} value={a.id}>{a.name}</option>
           ))}
         </optgroup>
       )}
@@ -329,7 +314,7 @@ function GlobalSearch() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search trades, strategies, accounts, tags, notes…"
-        className="w-full rounded-xl border border-edge bg-surface px-4 py-3 text-sm text-ink placeholder:text-mute focus:border-accent/60 focus:outline-none"
+        className="w-full rounded-[10px] border border-edge bg-surface px-4 py-3 text-[13px] text-ink placeholder:text-mute focus:border-accent/60 focus:outline-none"
       />
       {results && (
         <div className="mt-4 max-h-80 space-y-4 overflow-y-auto">
@@ -387,6 +372,26 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const user = useApp((s) => s.user);
   const signOut = useApp((s) => s.signOut);
   const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem("te.sidebar") === "collapsed"); } catch { /* storage blocked */ }
+  }, []);
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      const next = !c;
+      try { localStorage.setItem("te.sidebar", next ? "collapsed" : "open"); } catch { /* storage blocked */ }
+      return next;
+    });
+  };
+  useEffect(() => { setDrawer(false); }, [pathname]);
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer]);
 
   useEffect(() => {
     void initAuth();
@@ -397,7 +402,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     if (authReady && signedIn && !hydrated) void hydrate();
   }, [authReady, signedIn, hydrated, hydrate]);
 
-  const title = NAV.find((n) => (n.href === "/" ? pathname === "/" : pathname.startsWith(n.href)))?.label ?? "TradeEdge";
+  const current = NAV.find((n) => isActive(pathname, n.href));
 
   // Public read-only share pages render without the app shell or sign-in.
   if (pathname.startsWith("/share/")) return <div className="min-h-screen bg-bg text-ink">{children}</div>;
@@ -407,56 +412,71 @@ export default function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="app-shell min-h-screen bg-bg text-ink">
-      <Sidebar />
-      <div className="app-content lg:pl-[248px]">
-        <header className="app-topbar sticky top-0 z-20 flex items-center justify-between gap-2 sm:gap-4 border-b border-edge bg-bg/80 px-5 py-3.5 backdrop-blur-xl lg:px-8">
-          <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="TradeEdge" className="h-7 w-7 rounded-lg object-cover lg:hidden" />
-            <div><div className="topbar-eyebrow hidden text-[9px] font-semibold uppercase tracking-[0.18em] text-mute sm:block">Trading workspace</div><h1 className="whitespace-nowrap text-base font-semibold tracking-tight">{title}</h1></div>
+      <aside className={`app-sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-edge lg:flex ${collapsed ? "w-[72px]" : "w-[240px]"}`}>
+        <SidebarBody collapsed={collapsed} onToggle={toggleCollapsed} showCollapse />
+      </aside>
+
+      {drawer && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+          <button className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} aria-label="Close navigation" />
+          <aside className="app-sidebar mobile-drawer-enter relative flex h-full w-[264px] max-w-[85vw] flex-col border-r border-edge">
+            <SidebarBody collapsed={false} onNavigate={() => setDrawer(false)} showCollapse={false} />
+          </aside>
+        </div>
+      )}
+
+      <div className={`app-content ${collapsed ? "lg:pl-[72px]" : "lg:pl-[240px]"}`}>
+        <header className="app-topbar sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-edge px-4 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button onClick={() => setDrawer(true)} className="-ml-1 rounded-lg p-2 text-sub hover:bg-hover hover:text-ink lg:hidden" aria-label="Open navigation">
+              <Icon d="M4 6h16 M4 12h16 M4 18h16" size={18} />
+            </button>
+            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
+              {current && <span className="hidden text-mute sm:inline">{current.group}</span>}
+              {current && <span className="hidden text-faint sm:inline">/</span>}
+              <span className="truncate font-semibold text-ink">{current?.label ?? "TradeEdge"}</span>
+            </nav>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSearchOpen(true)}
-              className="topbar-search hidden items-center gap-2 rounded-xl border border-edge bg-card px-3 py-2 text-sm text-mute transition-all sm:flex"
+              className="hidden h-9 items-center gap-2 rounded-[10px] border border-edge bg-card px-3 text-[13px] text-mute transition-colors hover:border-faint hover:text-sub sm:flex"
+              aria-label="Search"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="11" cy="11" r="7" />
-                <path d="M21 21l-4-4" />
-              </svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
               Search
               <kbd className="rounded border border-edge bg-surface px-1.5 text-[10px] text-mute">⌘K</kbd>
             </button>
             <AccountSelector />
-            <ThemeToggle />
+            <div className="lg:hidden"><ThemeToggle /></div>
             {cloud && user && (
-              <div className="hidden items-center gap-2 sm:flex">
-                <span className="max-w-32 truncate text-xs text-mute" title={user.email ?? ""}>{user.email}</span>
-                <button onClick={() => void signOut()} className="topbar-action rounded-xl border border-edge bg-card px-3 py-2 text-sm text-mute transition-all hover:text-ink">
-                  Sign out
-                </button>
-              </div>
+              <button onClick={() => void signOut()} className="hidden h-9 rounded-[10px] border border-edge bg-card px-3 text-[13px] text-mute transition-colors hover:text-ink sm:block">
+                Sign out
+              </button>
             )}
           </div>
         </header>
-        <nav className="mobile-nav flex gap-1 overflow-x-auto border-b border-edge bg-surface px-3 py-2 lg:hidden">
-          {NAV.map((n) => {
-            const active = n.href === "/" ? pathname === "/" : pathname.startsWith(n.href);
-            return (
-              <Link key={n.href} href={n.href} className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs transition-colors ${active ? "bg-card text-ink shadow-sm" : "text-mute hover:text-ink"}`}>
-                {n.label}
-              </Link>
-            );
-          })}
-        </nav>
-        <main className="app-main mx-auto max-w-[1440px] px-5 py-7 lg:px-8 lg:py-8">
+        <main className="app-main mx-auto max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8">
           {syncError && (
-            <div className="sync-banner mb-5 flex items-center justify-between gap-3 rounded-xl border border-neg/30 bg-neg/10 px-4 py-3 text-xs text-neg">
+            <div className="sync-banner mb-5 flex items-center justify-between gap-3 rounded-[10px] border border-neg/30 bg-neg/10 px-4 py-3 text-xs text-neg" role="alert">
               <span>Cloud save failed: {syncError} — your change is only on this device. Check your connection or Supabase setup, then retry.</span>
               <button onClick={clearSyncError} className="shrink-0 rounded-lg border border-neg/40 px-2 py-1 hover:bg-neg/15">Dismiss</button>
             </div>
           )}
-          {hydrated ? children : <div className="loading-state flex min-h-[55vh] items-center justify-center text-sm text-mute"><div className="flex items-center gap-3"><span className="loading-dot h-2 w-2 rounded-full bg-accent"></span><span>Loading your journal…</span></div></div>}
+          {hydrated ? (
+            <>
+              {current && !SELF_TITLED.has(current.href) && (
+                <h1 className="mb-5 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">{current.label}</h1>
+              )}
+              {children}
+            </>
+          ) : (
+            <div className="space-y-4" aria-busy="true" aria-label="Loading">
+              <div className="skeleton h-8 w-56" />
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-[104px] rounded-[14px]" />)}</div>
+              <div className="skeleton h-[320px] rounded-[14px]" />
+            </div>
+          )}
         </main>
       </div>
       <GlobalSearch />

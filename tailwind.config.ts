@@ -6,6 +6,13 @@ const config: Config = {
     extend: {
       colors: {
         bg: "rgb(var(--bg) / <alpha-value>)",
+        side: "rgb(var(--side) / <alpha-value>)",
+        raised: "rgb(var(--raised) / <alpha-value>)",
+        hover: "rgb(var(--hover) / <alpha-value>)",
+        faint: "rgb(var(--faint) / <alpha-value>)",
+        info: "rgb(var(--info) / <alpha-value>)",
+        accent2: "rgb(var(--accent2) / <alpha-value>)",
+        onaccent: "rgb(var(--on-accent) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
         card: "rgb(var(--card) / <alpha-value>)",
         edge: "rgb(var(--edge) / <alpha-value>)",
@@ -18,10 +25,11 @@ const config: Config = {
         accent: "rgb(var(--accent) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["Montserrat", "system-ui", "sans-serif"],
-        mono: ["Montserrat", "system-ui", "sans-serif"],
+        sans: ["var(--font-geist-sans)", "Inter", "system-ui", "sans-serif"],
+        mono: ["var(--font-geist-sans)", "Inter", "system-ui", "sans-serif"],
       },
       borderRadius: { xl2: "1.25rem" },
+      boxShadow: { pop: "var(--shadow-pop)" },
     },
   },
   plugins: [],

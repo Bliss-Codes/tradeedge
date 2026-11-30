@@ -4,8 +4,9 @@ import { Suspense, useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApp, useVisibleTrades, useAllTags, uid } from "@/stores/useApp";
 import { Trade, SESSIONS, outcomeOf } from "@/lib/types";
-import { fmtDate, fmtMoney, fmtR, signColor, fmtTradeR, ideaGroupSizes, setupCounts } from "@/lib/metrics";
-import { Button, Card, EmptyState, Input, Modal, OutcomePill, Select, TagChip, Tabs } from "@/components/ui/primitives";
+import { fmtDate, fmtMoney, fmtPct, fmtR, signColor, fmtTradeR, ideaGroupSizes, setupCounts, computeStats, dedupeBySetup } from "@/lib/metrics";
+import Link from "next/link";
+import { Badge, Button, Card, EmptyState, Input, Kpi, Modal, OutcomePill, PageHeader, Select, TagChip, Tabs } from "@/components/ui/primitives";
 import { TradeModal } from "@/components/trades/TradeModal";
 import { MissedPanel } from "@/components/trades/MissedPanel";
 import { TradeDetail } from "@/components/trades/TradeDetail";
@@ -103,7 +104,7 @@ function JournalInner() {
   const allTags = useAllTags();
   const params = useSearchParams();
 
-  const [view, setViewState] = useState("Gallery");
+  const [view, setViewState] = useState("List");
   useEffect(() => {
     try {
       const saved = localStorage.getItem("te-journal-view");
@@ -189,17 +190,30 @@ function JournalInner() {
       return next;
     });
 
-  const Th = ({ label, k }: { label: string; k?: SortKey }) => (
+  const Th = ({ label, k, cls = "", num = false }: { label: string; k?: SortKey; cls?: string; num?: boolean }) => (
     <th
-      className={`py-2.5 pr-4 text-left text-xs font-medium uppercase tracking-wider text-mute ${k ? "cursor-pointer select-none hover:text-sub" : ""}`}
+      className={`${num ? "num-col" : ""} ${cls} ${k ? "cursor-pointer select-none hover:text-sub" : ""}`}
       onClick={k ? () => toggleSort(k) : undefined}
+      aria-sort={k && sort === k ? (dir === -1 ? "descending" : "ascending") : undefined}
     >
       {label} {k && sort === k ? (dir === -1 ? "↓" : "↑") : ""}
     </th>
   );
+  const summary = useMemo(() => computeStats(dedupeBySetup(filtered)), [filtered]);
+  const timeOf = (iso: string) => (iso.length > 10 ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
 
   return (
     <div className="space-y-5">
+      <PageHeader
+        title="Journal"
+        description={`${trades.length} ${tab === "Missed" ? "missed setups" : "trades"} logged · every fill, with its real numbers`}
+        actions={
+          <>
+            <Link href="/accounts"><Button variant="ghost">Import history</Button></Link>
+            <Button onClick={() => setLogOpen(true)}>Log trade</Button>
+          </>
+        }
+      />
       <Tabs tabs={[...JOURNAL_TABS]} active={tab} onChange={setTab} />
       {tab === "Missed" ? (
         <MissedPanel />
@@ -229,7 +243,6 @@ function JournalInner() {
                 Duplicate last
               </Button>
             )}
-            <Button onClick={() => setLogOpen(true)}>Log trade</Button>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -276,7 +289,16 @@ function JournalInner() {
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-edge/60 pt-2 text-xs text-mute">
+      {filtered.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Trades" value={String(summary.total)} hint={setupCounts(filtered).setups !== filtered.length ? `${filtered.length} fills across accounts` : undefined} />
+          <Kpi label="Net P&L" value={fmtMoney(summary.netPnl)} tone={summary.netPnl} />
+          <Kpi label="Win rate" value={fmtPct(summary.winRate)} hint={`${summary.wins}W · ${summary.losses}L`} />
+          <Kpi label="Average R" value={fmtR(summary.avgRR)} tone={summary.avgRR} />
+        </div>
+      )}
+
+      <div className="flex items-center justify-between text-xs text-mute">
         <span>{pair ? `${pair} · ` : ""}{filtered.length} trade{filtered.length === 1 ? "" : "s"} shown{setupCounts(filtered).setups !== filtered.length ? ` · ${setupCounts(filtered).setups} ideas (copies across accounts count once in stats)` : ""}</span>
         {pair && <button type="button" onClick={() => setPair("")} className="text-mute hover:text-ink">Clear pair</button>}
       </div>
@@ -289,11 +311,11 @@ function JournalInner() {
         />
       ) : view === "List" ? (
         <Card className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className="max-h-[calc(100vh-260px)] min-h-[320px] overflow-auto rounded-[14px]">
+            <table className="te-table min-w-[900px]">
               <thead>
-                <tr className="border-b border-edge bg-surface/40">
-                  <th className="w-10 py-3 pl-5">
+                <tr>
+                  <th className="w-10">
                     <input
                       type="checkbox"
                       aria-label="Select all"
@@ -301,45 +323,55 @@ function JournalInner() {
                       onChange={(e) => setChecked(e.target.checked ? new Set(filtered.map((t) => t.id)) : new Set())}
                     />
                   </th>
-                  <Th label="Pair" k="pair" />
-                  <Th label="Date" k="date" />
-                  <Th label="Direction" />
-                  <Th label="RR" k="rr" />
-                  <Th label="PnL" k="pnl" />
-                  <Th label="Session" />
-                  <Th label="Strategy" />
-                  <Th label="Tags" />
-                  <Th label="Outcome" />
-                  <th className="py-2.5 pr-5 text-right text-xs font-medium uppercase tracking-wider text-mute">Actions</th>
+                  <Th label="Date / time" k="date" />
+                  <Th label="Symbol" k="pair" />
+                  <Th label="Side" />
+                  <Th label="Setup" cls="hidden md:table-cell" />
+                  <Th label="Entry" num cls="hidden xl:table-cell" />
+                  <Th label="Exit" num cls="hidden xl:table-cell" />
+                  <Th label="SL" num cls="hidden 2xl:table-cell" />
+                  <Th label="TP" num cls="hidden 2xl:table-cell" />
+                  <Th label="P&L" k="pnl" num />
+                  <Th label="R" k="rr" num />
+                  <Th label="Tags" cls="hidden lg:table-cell" />
+                  <Th label="Plan" cls="hidden md:table-cell" />
+                  <Th label="Result" />
+                  <th className="num-col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((t) => (
-                  <tr key={t.id} className="cursor-pointer border-b border-edge/50 transition-colors last:border-0 hover:bg-surface/40" onClick={() => { setReplay(false); setDetailId(t.id); }}>
-                    <td className="py-3.5 pl-5" onClick={(e) => e.stopPropagation()}>
+                  <tr key={t.id} className="cursor-pointer" onClick={() => { setReplay(false); setDetailId(t.id); }}>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <input type="checkbox" aria-label="Select trade" checked={checked.has(t.id)} onChange={() => toggleCheck(t.id)} />
                     </td>
-                    <td className="py-3.5 pr-4 font-semibold text-ink">{t.pair}<CopiesBadge n={groupSizes.get(t.id)} /></td>
-                    <td className="py-3.5 pr-4 text-mute">{fmtDate(t.date)}</td>
-                    <td className="py-3.5 pr-4">
-                      <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${t.direction === "long" ? "bg-pos/15 text-pos" : "bg-neg/15 text-neg"}`}>
+                    <td className="text-sub">{fmtDate(t.date)} <span className="text-mute">{timeOf(t.date)}</span></td>
+                    <td className="font-semibold text-ink">{t.pair}<CopiesBadge n={groupSizes.get(t.id)} />{t.needsReview && <Badge tone="warn" className="ml-2">Review</Badge>}</td>
+                    <td>
+                      <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${t.direction === "long" ? "bg-pos/12 text-pos" : "bg-neg/12 text-neg"}`}>
                         {t.direction === "long" ? "Long" : "Short"}
                       </span>
                     </td>
-                    <td className={`py-3.5 pr-4 font-mono font-semibold ${signColor(t.rr)}`}>{fmtTradeR(t)}</td>
-                    <td className={`py-3.5 pr-4 font-mono ${signColor(t.pnl)}`}>{t.pnl !== 0 ? fmtMoney(t.pnl) : "—"}</td>
-                    <td className="py-3.5 pr-4 text-sub">{t.session}</td>
-                    <td className="py-3.5 pr-4 text-sub">{strategies.find((s) => s.id === t.strategyId)?.name ?? "—"}</td>
-                    <td className="py-3.5 pr-4">
-                      <div className="flex max-w-48 flex-wrap gap-1">
-                        {t.tags.slice(0, 3).map((tag) => (
-                          <span key={tag} className="rounded-full border border-edge px-1.5 py-0.5 text-[10px] text-mute">{tag}</span>
+                    <td className="hidden max-w-[160px] truncate text-sub md:table-cell">{strategies.find((s) => s.id === t.strategyId)?.name ?? "—"}</td>
+                    <td className="num-col hidden font-mono text-sub xl:table-cell">{t.entry ?? "—"}</td>
+                    <td className="num-col hidden font-mono text-sub xl:table-cell">{t.exit ?? "—"}</td>
+                    <td className="num-col hidden font-mono text-mute 2xl:table-cell">{t.stopLoss ?? "—"}</td>
+                    <td className="num-col hidden font-mono text-mute 2xl:table-cell">{t.takeProfit ?? "—"}</td>
+                    <td className={`num-col font-mono ${signColor(t.pnl)}`}>{t.pnl !== 0 ? fmtMoney(t.pnl) : "—"}</td>
+                    <td className={`num-col font-mono font-medium ${t.rrUnknown ? "text-mute" : signColor(t.rr)}`}>{fmtTradeR(t)}</td>
+                    <td className="hidden lg:table-cell">
+                      <div className="flex max-w-48 gap-1 overflow-hidden">
+                        {t.tags.slice(0, 2).map((tag) => (
+                          <span key={tag} className="truncate rounded-md border border-edge px-1.5 py-0.5 text-[10px] text-mute">{tag}</span>
                         ))}
-                        {t.tags.length > 3 && <span className="text-[10px] text-mute">+{t.tags.length - 3}</span>}
+                        {t.tags.length > 2 && <span className="text-[10px] text-mute">+{t.tags.length - 2}</span>}
                       </div>
                     </td>
-                    <td className="py-3.5 pr-5"><OutcomePill rr={t.rr} pnl={t.pnl} /></td>
-                    <td className="py-3.5 pr-5" onClick={(e) => e.stopPropagation()}>
+                    <td className="hidden md:table-cell">
+                      {t.followedPlan === true ? <Badge tone="pos">Followed</Badge> : t.followedPlan === false || (t.violations?.length ?? 0) > 0 ? <Badge tone="neg">Broke rules</Badge> : <span className="text-mute">—</span>}
+                    </td>
+                    <td><OutcomePill rr={t.rr} pnl={t.pnl} /></td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => setEditing(t)}
