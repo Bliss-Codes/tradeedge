@@ -78,24 +78,26 @@ export function CalendarPanel() {
     const inMonth = date.getMonth() === cursor.getMonth();
     const isToday = k === dayKey(new Date());
     const reviewed = reviewedDays.has(k);
+    const wins = dayTrades.filter((t) => t.pnl > 0).length;
+    const tone = dayTrades.length === 0 ? "border-edge bg-surface/40" : net > 0 ? "border-pos/40 bg-pos/10" : net < 0 ? "border-neg/40 bg-neg/10" : "border-edge bg-card";
     return (
       <button
         onClick={() => setOpenDay(k)}
-        className={`relative flex flex-col rounded-xl border p-2 text-left transition-colors hover:border-accent/40 ${tall ? "min-h-28" : "min-h-20"} ${
-          isToday ? "border-accent/50" : "border-edge"
-        } ${dayTrades.length === 0 ? "bg-surface/30" : net > 0 ? "bg-pos/10" : net < 0 ? "bg-neg/10" : "bg-card"} ${
-          inMonth || view !== "Monthly" ? "" : "opacity-35"
+        aria-label={`${date.toDateString()}${dayTrades.length ? `, ${dayTrades.length} trades, ${fmtMoney(net, currency)}` : ", no trades"}`}
+        className={`relative flex flex-col rounded-[10px] border p-2 text-left transition-colors hover:border-accent/60 ${tall ? "min-h-28" : "min-h-[84px]"} ${tone} ${isToday ? "ring-1 ring-accent/60" : ""} ${
+          inMonth || view !== "Monthly" ? "" : "opacity-30"
         }`}
       >
         <div className="flex items-center justify-between">
-          <span className={`text-xs ${isToday ? "font-semibold text-accent" : "text-mute"}`}>{date.getDate()}</span>
-          {reviewed && <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Reviewed" />}
+          {reviewed ? <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Reviewed" /> : <span />}
+          <span className={`text-[11px] font-medium ${isToday ? "text-accent" : "text-mute"}`}>{date.getDate()}</span>
         </div>
         {dayTrades.length > 0 && (
-          <>
-            <span className={`mt-auto font-mono text-sm font-medium ${signColor(net)}`}>{fmtMoney(net, currency)}</span>
-            <span className="text-[10px] text-mute">{dayTrades.length} trade{dayTrades.length === 1 ? "" : "s"}</span>
-          </>
+          <div className="mt-auto text-center">
+            <div className={`font-mono text-[13px] font-semibold leading-tight ${signColor(net)}`}>{fmtMoney(net, currency)}</div>
+            <div className="text-[10px] text-mute">{dayTrades.length} trade{dayTrades.length === 1 ? "" : "s"}</div>
+            <div className="text-[10px] text-mute">{Math.round((wins / dayTrades.length) * 100)}%</div>
+          </div>
         )}
       </button>
     );
@@ -116,17 +118,19 @@ export function CalendarPanel() {
       cells.push(d);
     }
     // week rows of 7 + stats per week (count only current-month days)
-    const weekRows = Array.from({ length: 6 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+    const weekRows = Array.from({ length: 6 }, (_, w) => cells.slice(w * 7, w * 7 + 7)).filter((row) => row.some((d) => d.getMonth() === cursor.getMonth()));
     const weekStats = weekRows.map((row) => {
       let pnl = 0;
       let count = 0;
+      let days = 0;
       for (const d of row) {
         if (d.getMonth() !== cursor.getMonth()) continue;
         const dayTrades = byDay.get(dayKey(d)) ?? [];
         pnl += dayTrades.reduce((a, t) => a + t.pnl, 0);
         count += dayTrades.length;
+        if (dayTrades.length) days++;
       }
-      return { pnl, count };
+      return { pnl, count, days };
     });
     const monthPnl = weekStats.reduce((a, w) => a + w.pnl, 0);
     const monthCount = weekStats.reduce((a, w) => a + w.count, 0);
@@ -134,25 +138,27 @@ export function CalendarPanel() {
       c === 0 ? "border-edge bg-surface/30 text-mute" : v > 0 ? "border-pos/40 bg-pos/10 text-pos" : v < 0 ? "border-neg/40 bg-neg/10 text-neg" : "border-edge bg-surface/40 text-mute";
     body = (
       <>
-        <div className="mb-2 grid grid-cols-[repeat(7,1fr)_88px] gap-2 text-center text-xs uppercase tracking-wider text-mute">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d}>{d}</div>)}
-          <div>Total</div>
-        </div>
-        <div className="space-y-2">
-          {weekRows.map((row, w) => (
-            <div key={w} className="grid grid-cols-[repeat(7,1fr)_88px] gap-2">
-              {row.map((d) => <DayCell key={d.toISOString()} date={d} />)}
-              <div className={`flex flex-col items-start justify-between rounded-xl border p-2 ${weekTone(weekStats[w].pnl, weekStats[w].count)}`}>
-                <div className="flex w-full items-center justify-between text-[10px] text-mute">
-                  <span>{weekStats[w].count} trade{weekStats[w].count === 1 ? "" : "s"}</span>
-                  <span>w{w + 1}</span>
-                </div>
-                <span className="font-mono text-sm font-semibold">{weekStats[w].count > 0 ? fmtMoney(weekStats[w].pnl, currency) : "—"}</span>
-              </div>
+        <div className="overflow-x-auto">
+          <div className="min-w-[620px]">
+            <div className="mb-1.5 grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(96px,1.1fr)] gap-1.5 text-center text-[11px] font-medium text-mute">
+              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="rounded-md border border-edge bg-surface py-1">{d}</div>)}
+              <div />
             </div>
-          ))}
+            <div className="space-y-1.5">
+              {weekRows.map((row, w) => (
+                <div key={w} className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(96px,1.1fr)] gap-1.5">
+                  {row.map((d) => <DayCell key={d.toISOString()} date={d} />)}
+                  <div className="flex min-h-[84px] flex-col justify-center rounded-[10px] border border-edge bg-card px-3 py-2">
+                    <div className="text-[11px] text-mute">Week {w + 1}</div>
+                    <div className={`font-mono text-[15px] font-semibold ${weekStats[w].count ? (weekStats[w].pnl > 0 ? "text-pos" : weekStats[w].pnl < 0 ? "text-neg" : "text-ink") : "text-mute"}`}>{fmtMoney(weekStats[w].pnl, currency)}</div>
+                    <div className="mt-1 w-fit rounded-md bg-hover px-1.5 py-0.5 text-[10px] text-sub">{weekStats[w].days} day{weekStats[w].days === 1 ? "" : "s"}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-        <div className={`mt-3 flex items-center justify-end gap-3 rounded-xl border px-4 py-2.5 ${weekTone(monthPnl, monthCount)}`}>
+        <div className={`mt-3 flex items-center justify-end gap-3 rounded-[10px] border px-4 py-2.5 ${weekTone(monthPnl, monthCount)}`}>
           <span className="text-xs text-mute">Month total:</span>
           <span className="font-mono text-base font-bold">{fmtMoney(monthPnl, currency)}</span>
           <span className="text-xs text-mute">{monthCount} trade{monthCount === 1 ? "" : "s"}</span>
