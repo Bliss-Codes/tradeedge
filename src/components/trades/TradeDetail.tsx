@@ -24,8 +24,11 @@ export function TradeDetail({
   onPrev,
   onNext,
   position,
+  siblings,
 }: {
   trade: Trade | null;
+  /** Every account's copy of this idea (including this trade), when it was taken on several accounts. */
+  siblings?: Trade[];
   onClose: () => void;
   onEdit?: (t: Trade) => void;
   replay?: boolean;
@@ -127,6 +130,28 @@ export function TradeDetail({
               {trade.exit !== undefined && <span className="font-mono text-sm text-mute">Exit {trade.exit}</span>}
               {trade.emotionAfter && <span className="text-sm text-mute">Felt: {trade.emotionAfter}</span>}
             </div>
+
+            {siblings && siblings.length > 1 && (
+              <div className="rounded-lg border border-edge bg-card p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium text-sub">
+                  <span>One idea, taken on {siblings.length} accounts</span>
+                  <span>Combined <span className={`font-mono ${signColor(siblings.reduce((a, t) => a + t.pnl, 0))}`}>{fmtMoney(siblings.reduce((a, t) => a + t.pnl, 0))}</span></span>
+                </div>
+                <table className="w-full text-[12px]">
+                  <thead className="text-mute"><tr><th className="py-1 text-left font-medium">Account</th><th className="py-1 text-right font-medium">Lots</th><th className="py-1 text-right font-medium">R</th><th className="py-1 text-right font-medium">P&amp;L</th></tr></thead>
+                  <tbody>
+                    {siblings.map((x) => (
+                      <tr key={x.id} className="border-t border-edge/60">
+                        <td className="py-1.5 text-ink">{accounts.find((a) => a.id === x.accountId)?.name ?? x.accountId}</td>
+                        <td className="py-1.5 text-right font-mono text-sub">{x.lotSize ?? "—"}</td>
+                        <td className={`py-1.5 text-right font-mono ${x.rrUnknown ? "text-mute" : signColor(x.rr)}`}>{fmtTradeR(x)}</td>
+                        <td className={`py-1.5 text-right font-mono ${signColor(x.pnl)}`}>{x.pnl !== 0 ? fmtMoney(x.pnl, accounts.find((a) => a.id === x.accountId)?.currency) : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {(() => {
               const planned = plannedRR(trade);

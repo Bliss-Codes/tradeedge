@@ -659,14 +659,17 @@ export function dedupeBySetup(trades: Trade[]): Trade[] {
     if (g) g.push(t); else groups.set(k, [t]);
   }
   const out: Trade[] = [];
-  for (const g of groups.values()) {
-    if (g.length === 1) { out.push(g[0]); continue; }
-    const first = [...g].sort((a, b) => a.date.localeCompare(b.date))[0];
-    const known = g.filter(hasR);
-    const avgR = known.length ? known.reduce((s, t) => s + t.rr, 0) / known.length : 0;
-    out.push({ ...first, rr: avgR, rrUnknown: known.length === 0 ? true : undefined, pnl: g.reduce((s, t) => s + t.pnl, 0) });
-  }
+  for (const g of groups.values()) out.push(mergeIdea(g));
   return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** One representative trade for an idea taken on several accounts: earliest fill's details, summed P&L, averaged R. */
+export function mergeIdea(members: Trade[]): Trade {
+  if (members.length === 1) return members[0];
+  const first = [...members].sort((a, b) => a.date.localeCompare(b.date))[0];
+  const known = members.filter(hasR);
+  const avgR = known.length ? known.reduce((s, t) => s + t.rr, 0) / known.length : 0;
+  return { ...first, rr: avgR, rrUnknown: known.length === 0 ? true : undefined, pnl: members.reduce((s, t) => s + t.pnl, 0) };
 }
 
 /** How many raw executions map to how many distinct ideas. */

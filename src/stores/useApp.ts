@@ -1,6 +1,6 @@
 "use client";
 
-import { dedupeBySetup } from "@/lib/metrics";
+import { dedupeBySetup, ideaKeys } from "@/lib/metrics";
 import type { ImportPlan } from "@/lib/mt5report";
 import { create } from "zustand";
 import { Account, MissedTrade, Snapshot, Strategy, Trade, DayReview, EMPTY_SNAPSHOT, DEFAULT_TAGS, Profile, VIOLATIONS, EMOTIONS } from "@/lib/types";
@@ -65,6 +65,8 @@ interface AppState extends Snapshot {
   addTrade: (t: Trade) => Promise<void>;
   updateTrade: (t: Trade) => void;
   deleteTrades: (ids: string[]) => void;
+  /** After editing one account's copy of an idea, copy the shared (non-money) details to its other copies. */
+  syncIdeaFields: (source: Trade) => void;
   importTrades: (ts: Trade[]) => void;
   /** Apply an MT5 history import: new trades in, matched trades refreshed (your notes kept), account remembers its login. */
   applyMt5Import: (accountId: string, plan: ImportPlan, meta: { login?: string; reportNet?: number }) => void;
@@ -207,6 +209,25 @@ export const useApp = create<AppState>((set, get) => ({
     const clean = ts.map((t) => ({ ...t, tags: normalizeTags(t.tags) }));
     set((s) => ({ trades: [...clean, ...s.trades] }));
     reportSync(backend.upsertTrades(clean));
+  },
+
+  syncIdeaFields: (source) => {
+    const same = get().trades.filter((t) => t.type === source.type);
+    const keys = ideaKeys(same);
+    const key = keys.get(source.id);
+    if (!key) return;
+    const sib = same.filter((t) => t.id !== source.id && keys.get(t.id) === key);
+    if (!sib.length) return;
+    const shared = {
+      strategyId: source.strategyId, grade: source.grade, followedPlan: source.followedPlan, emotionBefore: source.emotionBefore,
+      emotionAfter: source.emotionAfter, violations: source.violations, tags: source.tags, notes: source.notes, thesis: source.thesis,
+      lessons: source.lessons, checklistDone: source.checklistDone, fieldValues: source.fieldValues,
+      beforeImageIds: source.beforeImageIds, afterImageIds: source.afterImageIds, needsReview: source.needsReview,
+    };
+    const updated = sib.map((t) => ({ ...t, ...shared }));
+    const byId = new Map(updated.map((t) => [t.id, t]));
+    set((st) => ({ trades: st.trades.map((t) => byId.get(t.id) ?? t) }));
+    reportSync(backend.upsertTrades(updated));
   },
 
   applyMt5Import: (accountId, plan, meta) => {

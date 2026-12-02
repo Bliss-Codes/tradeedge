@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApp, useVisibleTrades, useAllTags, uid } from "@/stores/useApp";
 import { Trade, SESSIONS, outcomeOf } from "@/lib/types";
-import { fmtDate, fmtMoney, fmtPct, fmtR, signColor, fmtTradeR, ideaGroupSizes, setupCounts, computeStats, dedupeBySetup } from "@/lib/metrics";
+import { fmtDate, fmtMoney, fmtPct, fmtR, signColor, fmtTradeR, ideaGroupSizes, ideaKeys, mergeIdea, computeStats } from "@/lib/metrics";
 import Link from "next/link";
 import { Badge, Button, Card, EmptyState, Input, Kpi, Modal, OutcomePill, PageHeader, Select, TagChip, Tabs } from "@/components/ui/primitives";
 import { TradeModal } from "@/components/trades/TradeModal";
@@ -140,7 +140,7 @@ function JournalInner() {
   const pairOptions = useMemo(() => Array.from(new Set(trades.map((t) => t.pair))).sort(), [trades]);
   const lastTrade = useMemo(() => [...trades].sort((a, b) => b.date.localeCompare(a.date))[0] ?? null, [trades]);
 
-  const filtered = useMemo(() => {
+  const fills = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const now = Date.now();
     const days = range === "all" ? Infinity : parseInt(range, 10);
@@ -169,6 +169,42 @@ function JournalInner() {
     return list;
   }, [trades, q, reviewOnly, pair, session, strategy, outcome, tag, range, sort, dir]);
   const reviewCount = useMemo(() => trades.filter((t) => t.needsReview).length, [trades]);
+
+  /** One row per idea: the same setup on several accounts is a single trade whose P&L is the sum of its fills. */
+  const { filtered, membersOf } = useMemo(() => {
+    const keys = ideaKeys(trades);
+    const buckets = new Map<string, Trade[]>();
+    for (const t of fills) {
+      const k = keys.get(t.id) ?? t.id;
+      buckets.set(k, [...(buckets.get(k) ?? []), t]);
+    }
+    const rows: Trade[] = [];
+    const members = new Map<string, Trade[]>();
+    const seen = new Set<string>();
+    for (const t of fills) {
+      const k = keys.get(t.id) ?? t.id;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const group = buckets.get(k) ?? [t];
+      const row = mergeIdea(group);
+      rows.push(row);
+      members.set(row.id, group);
+    }
+    return { filtered: rows, membersOf: members };
+  }, [fills, trades]);
+  const accountsList = useApp((s) => s.accounts);
+  const acctLabel = (t: Trade) => {
+    const g = membersOf.get(t.id) ?? [t];
+    const names = Array.from(new Set(g.map((x) => accountsList.find((a) => a.id === x.accountId)?.name ?? "—")));
+    return names.length > 1 ? `${names.length} accounts` : names[0];
+  };
+  const acctTitle = (t: Trade) => (membersOf.get(t.id) ?? [t]).map((x) => `${accountsList.find((a) => a.id === x.accountId)?.name ?? "—"}: ${fmtMoney(x.pnl)}`).join("\n");
+  const [deleteRows, setDeleteRows] = useState(0);
+  const askDelete = (ids: string[]) => {
+    const all = Array.from(new Set(ids.flatMap((id) => [id, ...(membersOf.get(id) ?? []).map((m) => m.id)])));
+    setDeleteRows(ids.length);
+    setDeleteTarget(all);
+  };
 
   const detail = trades.find((t) => t.id === detailId) ?? null;
   /** Step through the same filtered, sorted list the user is looking at. */
@@ -199,7 +235,7 @@ function JournalInner() {
       {label} {k && sort === k ? (dir === -1 ? "↓" : "↑") : ""}
     </th>
   );
-  const summary = useMemo(() => computeStats(dedupeBySetup(filtered)), [filtered]);
+  const summary = useMemo(() => computeStats(filtered), [filtered]);
   const timeOf = (iso: string) => (iso.length > 10 ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
 
   return (
@@ -229,7 +265,7 @@ function JournalInner() {
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pair, notes, tags…" className="max-w-60 flex-1" />
           <div className="ml-auto flex gap-2">
             {checked.size > 0 && (
-              <Button variant="danger" onClick={() => setDeleteTarget(Array.from(checked))}>
+              <Button variant="danger" onClick={() => askDelete(Array.from(checked))}>
                 Delete {checked.size}
               </Button>
             )}
@@ -291,7 +327,7 @@ function JournalInner() {
 
       {filtered.length > 0 && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Trades" value={String(summary.total)} hint={setupCounts(filtered).setups !== filtered.length ? `${filtered.length} fills across accounts` : undefined} />
+          <Kpi label="Trades" value={String(summary.total)} hint={fills.length !== filtered.length ? `${fills.length} account entries` : undefined} />
           <Kpi label="Net P&L" value={fmtMoney(summary.netPnl)} tone={summary.netPnl} />
           <Kpi label="Win rate" value={fmtPct(summary.winRate)} hint={`${summary.wins}W · ${summary.losses}L`} />
           <Kpi label="Average R" value={fmtR(summary.avgRR)} tone={summary.avgRR} />
@@ -299,7 +335,7 @@ function JournalInner() {
       )}
 
       <div className="flex items-center justify-between text-xs text-mute">
-        <span>{pair ? `${pair} · ` : ""}{filtered.length} trade{filtered.length === 1 ? "" : "s"} shown{setupCounts(filtered).setups !== filtered.length ? ` · ${setupCounts(filtered).setups} ideas (copies across accounts count once in stats)` : ""}</span>
+        <span>{pair ? `${pair} · ` : ""}{filtered.length} trade{filtered.length === 1 ? "" : "s"} shown{fills.length !== filtered.length ? ` · ${fills.length - filtered.length > 0 ? filtered.filter((r) => (membersOf.get(r.id)?.length ?? 1) > 1).length : 0} taken on several accounts, shown once` : ""}</span>
         {pair && <button type="button" onClick={() => setPair("")} className="text-mute hover:text-ink">Clear pair</button>}
       </div>
 
@@ -326,6 +362,7 @@ function JournalInner() {
                   <Th label="Date / time" k="date" />
                   <Th label="Symbol" k="pair" />
                   <Th label="Side" />
+                  <Th label="Account" cls="hidden lg:table-cell" />
                   <Th label="Setup" cls="hidden md:table-cell" />
                   <Th label="Entry" num cls="hidden xl:table-cell" />
                   <Th label="Exit" num cls="hidden xl:table-cell" />
@@ -352,12 +389,13 @@ function JournalInner() {
                         {t.direction === "long" ? "Long" : "Short"}
                       </span>
                     </td>
+                    <td className="hidden max-w-[150px] truncate text-sub lg:table-cell" title={acctTitle(t)}>{acctLabel(t)}</td>
                     <td className="hidden max-w-[160px] truncate text-sub md:table-cell">{strategies.find((s) => s.id === t.strategyId)?.name ?? "—"}</td>
                     <td className="num-col hidden font-mono text-sub xl:table-cell">{t.entry ?? "—"}</td>
                     <td className="num-col hidden font-mono text-sub xl:table-cell">{t.exit ?? "—"}</td>
                     <td className="num-col hidden font-mono text-mute 2xl:table-cell">{t.stopLoss ?? "—"}</td>
                     <td className="num-col hidden font-mono text-mute 2xl:table-cell">{t.takeProfit ?? "—"}</td>
-                    <td className={`num-col font-mono ${signColor(t.pnl)}`}>{t.pnl !== 0 ? fmtMoney(t.pnl) : "—"}</td>
+                    <td className={`num-col font-mono ${signColor(t.pnl)}`} title={acctTitle(t)}>{t.pnl !== 0 ? fmtMoney(t.pnl) : "—"}</td>
                     <td className={`num-col font-mono font-medium ${t.rrUnknown ? "text-mute" : signColor(t.rr)}`}>{fmtTradeR(t)}</td>
                     <td className="hidden lg:table-cell">
                       <div className="flex max-w-48 gap-1 overflow-hidden">
@@ -374,7 +412,7 @@ function JournalInner() {
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
                         <button
-                          onClick={() => setEditing(t)}
+                          onClick={() => setEditing(trades.find((x) => x.id === t.id) ?? t)}
                           title="Edit"
                           className="flex h-7 w-7 items-center justify-center rounded-lg border border-edge text-mute transition-colors hover:text-accent"
                         >
@@ -383,7 +421,7 @@ function JournalInner() {
                           </svg>
                         </button>
                         <button
-                          onClick={() => setDeleteTarget([t.id])}
+                          onClick={() => askDelete([t.id])}
                           title="Delete"
                           className="flex h-7 w-7 items-center justify-center rounded-lg border border-edge text-mute transition-colors hover:text-neg hover:border-neg/40"
                         >
@@ -416,6 +454,7 @@ function JournalInner() {
       {editing && <TradeModal open onClose={() => setEditing(null)} existing={editing} />}
       {detail && !editing && (
         <TradeDetail
+          siblings={detail ? membersOf.get(detail.id) : undefined}
           trade={detail}
           replay={replay}
           onClose={() => setDetailId(null)}
@@ -434,9 +473,9 @@ function JournalInner() {
       )}
 
       {deleteTarget && (
-        <Modal open onClose={() => setDeleteTarget(null)} title={`Delete ${deleteTarget.length} trade${deleteTarget.length > 1 ? "s" : ""}?`}>
+        <Modal open onClose={() => setDeleteTarget(null)} title={`Delete ${deleteRows} trade${deleteRows > 1 ? "s" : ""}?`}>
           <div className="space-y-4">
-            <p className="text-sm text-sub">This permanently removes {deleteTarget.length > 1 ? "these trades" : "this trade"} and any attached screenshots. This can&apos;t be undone.</p>
+            <p className="text-sm text-sub">This permanently removes {deleteRows > 1 ? "these trades" : "this trade"}{deleteTarget.length > deleteRows ? ` from all ${deleteTarget.length} account entries it was taken on` : ""} and any attached screenshots. This can&apos;t be undone.</p>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Button>
               <Button

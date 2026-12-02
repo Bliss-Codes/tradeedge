@@ -149,6 +149,7 @@ export function TradeModal({
   const allViolations = useMemo(() => [...VIOLATIONS, ...(customViolations ?? [])], [customViolations]);
   const allEmotions = useMemo(() => [...EMOTIONS, ...(customEmotions ?? [])], [customEmotions]);
   const updateTrade = useApp((s) => s.updateTrade);
+  const syncIdeaFields = useApp((s) => s.syncIdeaFields);
   const addCustomTag = useApp((s) => s.addCustomTag);
   const allTags = useAllTags();
 
@@ -316,6 +317,7 @@ export function TradeModal({
 
       if (existing) {
         updateTrade(final);
+        syncIdeaFields(final);
         onClose();
         return;
       }
