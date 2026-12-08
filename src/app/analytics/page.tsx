@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MultiFilterPill } from "@/components/ui/MultiFilterPill";
 import { RiskSpirals } from "@/components/analytics/RiskSpirals";
 import { useApp, useVisibleTrades, useDisplayCurrency, CapitalStage, stageOf } from "@/stores/useApp";
@@ -44,7 +44,8 @@ import { YearHeatmap } from "@/components/charts/YearHeatmap";
 import { DisciplineQuadrant, QuadrantPoint } from "@/components/charts/DisciplineQuadrant";
 import { EquityCurve, BarRow } from "@/components/charts/EquityCurve";
 import { SessionRadar } from "@/components/charts/SessionRadar";
-import { GRADES, EXIT_REASONS, QUALITY_LABELS, SESSIONS, outcomeOf, Trade } from "@/lib/types";
+import { GRADES, EXIT_REASONS, SESSIONS, outcomeOf, Trade } from "@/lib/types";
+import { PsychologyPanel } from "@/components/analytics/PsychologyPanel";
 import { availableBreakdownFields, fieldValueByName, strategyMap } from "@/lib/fields";
 
 const TABS = [
@@ -52,7 +53,7 @@ const TABS = [
   "Breakdowns",
   "Timing",
   "Exits",
-  "Quality",
+  "Psychology",
   "Pairs",
   "Sessions",
   "Strategies",
@@ -70,7 +71,7 @@ const SECTIONS: Record<string, string[]> = {
   Breakdown: ["Breakdowns", "Pairs", "Sessions", "Strategies", "Accounts", "Tags", "Timing"],
   Execution: ["Exits", "Execution", "Grades"],
   Risk: ["Risk spirals"],
-  Behavior: ["Quality", "Violations"],
+  Behavior: ["Violations", "Psychology"],
 };
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -216,7 +217,7 @@ function KpiScorecard() {
     { key: "wr", label: "Win rate", value: stats.winRate, target: 45, max: 70, format: (v) => `${v.toFixed(0)}%` },
     { key: "rr", label: "Avg winner", value: avgWinR, target: 2, max: 4, format: (v) => `${v.toFixed(1)}R` },
     { key: "pf", label: "Profit factor", value: Math.min(stats.profitFactor, 4), target: 1.5, max: 3, format: (v) => v.toFixed(2) },
-    { key: "adh", label: "Adherence", value: adherence, target: 90, max: 100, format: (v) => (adh.total === 0 ? "—" : `${v.toFixed(0)}%`) },
+    { key: "adh", label: "Adherence", value: adherence, target: 90, max: 100, format: (v) => (adh.judged === 0 ? "—" : `${v.toFixed(0)}%`) },
     { key: "th", label: "Thesis rate", value: thesisRate, target: 100, max: 100, format: (v) => `${v.toFixed(0)}%` },
   ];
 
@@ -229,6 +230,7 @@ function KpiScorecard() {
       <p className="mt-2 text-[11px] text-mute">
         Dashed ring is the target. Any point inside it is the KPI to work on next.
         {adh.noThesis > 0 && ` Adherence counts every trade — ${adh.noThesis} had no thesis, which is a plan break by your own rule.`}
+        {adh.pending > 0 && ` ${adh.pending} imported trade${adh.pending === 1 ? " is" : "s are"} awaiting review and not counted yet.`}
       </p>
     </Card>
   );
@@ -556,6 +558,10 @@ export default function AnalyticsPage() {
   const currency = useDisplayCurrency();
   const strategies = useApp((s) => s.strategies);
   const [tab, setTab] = useState("Overview");
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted && TABS.includes(wanted)) setTab(wanted);
+  }, []);
   const [comboSize, setComboSize] = useState("All");
 
   // Horizontal filter bar — applies to every tab.
@@ -688,9 +694,6 @@ export default function AnalyticsPage() {
   );
   const byHour = useMemo(() => statsByHour(trades), [trades]);
   const exitDist = useMemo(() => distribution(trades, (t) => t.exitReason), [trades]);
-  const byQuality = useMemo(() => {
-    return statsByGroup(trades, (t) => (t.qualityScore ? String(t.qualityScore) : undefined)).sort((a, b) => Number(a.key) - Number(b.key));
-  }, [trades]);
   const adh = useMemo(() => adherenceDetail(trades), [trades]);
   const adherence = adh.pct;
   const adherenceWeekly = useMemo(() => adherenceTrend(trades, "week", 10), [trades]);
@@ -934,7 +937,7 @@ export default function AnalyticsPage() {
                 beMiss.withData === 0
                   ? "Log peak R on losing trades to track this"
                   : beMiss.count
-                  ? `${beMiss.rSaved.toFixed(1)}R lost that a BE stop would have saved · avg peak ${beMiss.avgPeakR.toFixed(2)}R`
+                  ? `A BE stop at +1R: ${fmtR(beMiss.rSaved)} at best, ${fmtR(beMiss.rWorstCase)} if your ${beMiss.winnersAtRisk} winner${beMiss.winnersAtRisk === 1 ? "" : "s"} past +1R had pulled back to entry`
                   : "No loser ran 1R in profit first — stops are placed well"
               }
             />
@@ -1232,17 +1235,7 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {tab === "Quality" && (
-        <Card>
-          <SectionTitle>Performance by setup quality score</SectionTitle>
-          <p className="mb-4 text-sm text-mute">Higher scores should produce higher expectancy. If a 3 out-earns your 5s, recalibrate what &quot;textbook&quot; means.</p>
-          {byQuality.length === 0 ? (
-            <div className="py-8 text-center text-sm text-mute">Score setups 1–5 as you log them to populate this.</div>
-          ) : (
-            <GroupTable rows={byQuality.map((r) => ({ ...r, key: `${r.key} · ${QUALITY_LABELS[Number(r.key)] ?? ""}` }))} keyLabel="Quality score" />
-          )}
-        </Card>
-      )}
+      {tab === "Psychology" && <PsychologyPanel trades={trades} currency={currency} />}
 
       {tab === "Pairs" && (
         <Card>
@@ -1366,14 +1359,14 @@ export default function AnalyticsPage() {
                   <div className="text-xs font-medium uppercase tracking-wider text-mute">Cut winners early</div>
                   <div className="mt-2 font-mono text-2xl font-semibold text-warn">{exec.cutEarly}</div>
                   <div className="mt-1 text-xs text-mute">
-                    ~{exec.cutEarlyCostR.toFixed(1)}R left on the table. Your winners can take more room.
+                    Closed by hand well short of target. Up to {exec.cutEarlyCostR.toFixed(1)}R if every one had gone on to hit it — your after screenshots show how many did. Trailed stops, partials and TP hits aren&apos;t counted.
                   </div>
                 </Card>
                 <Card>
                   <div className="text-xs font-medium uppercase tracking-wider text-mute">Let losers run past stop</div>
                   <div className="mt-2 font-mono text-2xl font-semibold text-neg">{exec.letRun}</div>
                   <div className="mt-1 text-xs text-mute">
-                    ~{exec.letRunCostR.toFixed(1)}R of avoidable damage from moved stops or oversizing.
+                    ~{exec.letRunCostR.toFixed(1)}R of avoidable damage: exit price past your stop, or a loss too big for slippage and costs to explain.
                   </div>
                 </Card>
               </div>

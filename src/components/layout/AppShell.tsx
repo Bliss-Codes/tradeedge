@@ -26,14 +26,11 @@ const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
       { href: "/accounts", label: "Accounts", icon: "M21 12V7H5a2 2 0 010-4h14v4 M3 5v14a2 2 0 002 2h16v-5 M18 12a2 2 0 000 4h4v-4h-4z" },
       { href: "/strategies", label: "Strategies", icon: "M9 11l3 3L22 4 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" },
       { href: "/backtesting", label: "Backtesting", icon: "M12 8v4l3 3 M21 12a9 9 0 11-9-9c2.5 0 4.8 1 6.4 2.6L21 8" },
-      { href: "/calculator", label: "Calculator", icon: "M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z M7 7h10 M7 12h.01 M12 12h.01 M17 12h.01 M7 16h.01 M12 16h.01 M17 16h.01" },
     ],
   },
   {
     heading: "Review",
     items: [
-      { href: "/psychology", label: "Psychology", icon: "M9.5 2a5.5 5.5 0 00-5.5 5.5c0 1.6.7 3 1.8 4A5.5 5.5 0 009 21h6a5.5 5.5 0 003.2-9.5c1.1-1 1.8-2.4 1.8-4A5.5 5.5 0 0014.5 2c-1 0-1.9.3-2.5.7A4.5 4.5 0 009.5 2z" },
-      { href: "/decisions", label: "Decisions", icon: "M9 11l3 3 8-8 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h9" },
       { href: "/reviews", label: "Reviews", icon: "M4 4h16v16H4z M9 9h6 M9 13h6 M9 17h4" },
       { href: "/missed", label: "Missed Trades", icon: "M12 22a10 10 0 100-20 10 10 0 000 20z M8 12h8 M12 8v8" },
     ],

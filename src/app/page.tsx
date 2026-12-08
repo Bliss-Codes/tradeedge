@@ -7,12 +7,11 @@ import { computeStats, equityCurve, dailyPnl, statsByGroup, fmtPF, fmtPct, fmtR,
 import { buildInsights } from "@/lib/insights";
 import { computeEdgeScore } from "@/lib/score";
 import { Badge, Button, Card, EmptyState, OutcomePill, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
-import { SemiGauge, ShareRing, SplitBar, EdgeRadar } from "@/components/charts/Gauges";
+import { SemiGauge, ShareRing, SplitBar } from "@/components/charts/Gauges";
 import { InsightsPanel } from "@/components/ui/InsightsPanel";
 import { EdgeScoreCard } from "@/components/ui/EdgeScoreCard";
 import { EquityCurve, DailyPnlBars } from "@/components/charts/EquityCurve";
 import { CalendarPanel } from "@/components/calendar/CalendarPanel";
-import { YearHeatmap } from "@/components/charts/YearHeatmap";
 import { TradeModal } from "@/components/trades/TradeModal";
 import { TradeDetail } from "@/components/trades/TradeDetail";
 import { DayReviewModal } from "@/components/trades/DayReviewModal";
@@ -200,7 +199,7 @@ function KpiWide({ label, value, tone, chip, hint, delta, visual, below }: { lab
         </div>
         {below && <div className="mt-2">{below}</div>}
       </div>
-      {visual && <div className="hidden shrink-0 sm:block">{visual}</div>}
+      {visual && <div className="hidden shrink-0 2xl:block">{visual}</div>}
     </div>
   );
 }
@@ -290,49 +289,6 @@ function TopPlaybook({ trades, currency }: { trades: Trade[]; currency: string }
 
 type Dim = "Instrument" | "Direction" | "Session" | "Setup";
 
-function BreakdownCard({ trades, currency }: { trades: Trade[]; currency: string }) {
-  const strategies = useApp((s) => s.strategies);
-  const [dim, setDim] = useState<Dim>("Instrument");
-  const rows = useMemo(() => {
-    const key = (t: Trade) =>
-      dim === "Instrument" ? t.pair : dim === "Direction" ? (t.direction === "long" ? "Long" : "Short") : dim === "Session" ? t.session : strategies.find((s) => s.id === t.strategyId)?.name ?? "No setup";
-    return statsByGroup(trades, key).sort((a, b) => b.stats.netPnl - a.stats.netPnl).slice(0, 8);
-  }, [trades, dim, strategies]);
-  const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.stats.netPnl)));
-  return (
-    <Card className="p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5">
-        <SectionTitle>Performance breakdown</SectionTitle>
-        <Tabs tabs={["Instrument", "Direction", "Session", "Setup"]} active={dim} onChange={(t) => setDim(t as Dim)} />
-      </div>
-      {rows.length === 0 ? (
-        <p className="px-5 pb-6 text-[13px] text-mute">No trades in this range.</p>
-      ) : (
-        <div className="overflow-x-auto px-2 pb-2">
-          <table className="te-table min-w-[560px]">
-            <thead><tr><th>{dim}</th><th className="num-col">Trades</th><th className="num-col">Win rate</th><th className="num-col">Net R</th><th className="num-col">Net P&amp;L</th><th className="w-[22%]"><span className="sr-only">Share</span></th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.key}>
-                  <td className="font-medium text-ink">{r.key}</td>
-                  <td className="num-col text-sub">{r.stats.total}</td>
-                  <td className="num-col text-sub">{fmtPct(r.stats.winRate)}</td>
-                  <td className={`num-col font-mono ${signColor(r.stats.netRR)}`}>{fmtR(r.stats.netRR)}</td>
-                  <td className={`num-col font-mono ${signColor(r.stats.netPnl)}`}>{fmtMoney(r.stats.netPnl, currency)}</td>
-                  <td>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-surface">
-                      <div className={`h-full ${r.stats.netPnl >= 0 ? "bg-pos/70" : "bg-neg/70"}`} style={{ width: `${(Math.abs(r.stats.netPnl) / maxAbs) * 100}%` }} />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Card>
-  );
-}
 
 function statusBadge(t: Trade) {
   if (t.needsReview) return <Badge tone="warn">Needs review</Badge>;
@@ -428,8 +384,17 @@ export default function DashboardPage() {
         </div>
       )}
       <WeeklyFocusBanner />
+      {!reviewedToday && (
+        <div className="flex flex-col items-start justify-between gap-3 rounded-[14px] border border-edge bg-card px-5 py-3.5 sm:flex-row sm:items-center">
+          <div>
+            <div className="text-[13px] font-medium text-ink">You haven&apos;t reviewed today</div>
+            <p className="text-[12px] text-mute">Two minutes of reflection at the close does more for your edge than another chart.</p>
+          </div>
+          <Button size="sm" onClick={() => setReviewOpen(true)}>Write today&apos;s review</Button>
+        </div>
+      )}
 
-      {/* Row 2: primary metrics */}
+      {/* Headline numbers */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
         <KpiWide label="Net P&L" chip={String(stats.total)} value={fmtMoney(stats.netPnl, currency)} tone={stats.netPnl} delta={hasPrev ? pctDelta(stats.netPnl, prev.netPnl, win.prevLabel) : null} hint={`${fmtMoney(expectancy, currency)} per trade · ${fmtR(stats.netRR)}`} />
         <KpiWide label="Trade win %" value={fmtPct(stats.winRate)} delta={hasPrev ? diffDelta(`${stats.winRate - prev.winRate >= 0 ? "+" : "−"}${Math.abs(stats.winRate - prev.winRate).toFixed(1)} pp`, stats.winRate - prev.winRate) : null} hint={hasPrev ? undefined : `${stats.wins}W · ${stats.breakevens}BE · ${stats.losses}L`} visual={<SemiGauge won={stats.wins} even={stats.breakevens} lost={stats.losses} label={`${stats.wins} wins, ${stats.breakevens} breakeven, ${stats.losses} losses`} />} />
@@ -438,12 +403,14 @@ export default function DashboardPage() {
         <KpiWide label="Avg win / loss" value={wlRatio ? wlRatio.toFixed(2) : "—"} hint={`${fmtMoney(avgWinAmt, currency)} / ${fmtMoney(avgLossAmt, currency)}`} below={<SplitBar win={avgWinAmt} loss={avgLossAmt} />} />
       </div>
 
-      {/* Row 3: score radar, cumulative P&L, net daily P&L */}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)]">
-        <Card>
-          <SectionTitle>Edge score</SectionTitle>
-          {edgeScore ? <EdgeRadar score={edgeScore} /> : <p className="py-16 text-center text-[13px] text-mute">Log 10+ trades to get your Edge score.</p>}
-        </Card>
+      {/* The feedback first: what your data says, and how consistent you are */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2"><InsightsPanel insights={insights} /></div>
+        <EdgeScoreCard score={edgeScore} />
+      </div>
+
+      {/* Equity and daily P&L */}
+      <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <SectionTitle action={<Tabs tabs={["P&L", "R"]} active={chartMode} onChange={(t) => setChartMode(t as "P&L" | "R")} />}>{chartMode === "P&L" ? "Daily net cumulative P&L" : "Cumulative R"}</SectionTitle>
           {curve.length === 0 ? (
@@ -458,7 +425,13 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Row 4: recent trades + top playbook beside the P&L calendar */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <PeriodCard label="Today" trades={todayTrades} currency={currency} />
+        <PeriodCard label="This week" trades={weekTrades} currency={currency} />
+        <PeriodCard label="This month" trades={monthTrades} currency={currency} />
+      </div>
+
+      {/* Recent trades + top playbook beside the P&L calendar */}
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4">
           <RecentList trades={recent} currency={currency} onOpen={setSelected} />
@@ -467,35 +440,7 @@ export default function DashboardPage() {
         <div className="min-w-0 xl:col-span-2"><CalendarPanel /></div>
       </div>
 
-      {/* Row 4: breakdown */}
-      <BreakdownCard trades={trades} currency={currency} />
-
-      {/* Row 5: behavioural insights */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2"><InsightsPanel insights={insights} /></div>
-        <EdgeScoreCard score={edgeScore} />
-      </div>
-      {!reviewedToday && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-[14px] border border-edge bg-card px-5 py-3.5 sm:flex-row sm:items-center">
-          <div>
-            <div className="text-[13px] font-medium text-ink">You haven&apos;t reviewed today</div>
-            <p className="text-[12px] text-mute">Two minutes of reflection at the close does more for your edge than another chart.</p>
-          </div>
-          <Button size="sm" onClick={() => setReviewOpen(true)}>Write today&apos;s review</Button>
-        </div>
-      )}
-
-      {/* Calendar, rhythm and period summaries */}
-      <Card>
-        <SectionTitle>Trading rhythm</SectionTitle>
-        <YearHeatmap trades={allIdeas} currency={currency} />
-      </Card>
       <CapitalSplit currency={currency} />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <PeriodCard label="Today" trades={todayTrades} currency={currency} />
-        <PeriodCard label="This week" trades={weekTrades} currency={currency} />
-        <PeriodCard label="This month" trades={monthTrades} currency={currency} />
-      </div>
 
       <TradeModal open={logOpen} onClose={() => setLogOpen(false)} />
       {selected && <TradeDetail trade={selected} onClose={() => setSelected(null)} />}

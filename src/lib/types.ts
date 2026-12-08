@@ -100,6 +100,7 @@ export const VIOLATIONS = [
   "Revenge Trade",
   "Overtrading",
   "Ignored Setup Rules",
+  "Broke Risk Rules",
 ] as const;
 /** Built-ins are suggestions, not a closed set — users add their own. */
 export type Violation = (typeof VIOLATIONS)[number] | (string & {});

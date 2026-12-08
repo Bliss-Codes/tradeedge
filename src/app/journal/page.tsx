@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApp, useVisibleTrades, useAllTags, uid } from "@/stores/useApp";
 import { Trade, SESSIONS, outcomeOf } from "@/lib/types";
-import { fmtDate, fmtMoney, fmtPct, fmtR, signColor, fmtTradeR, ideaGroupSizes, ideaKeys, mergeIdea, computeStats } from "@/lib/metrics";
+import { fmtDate, fmtMoney, fmtPct, fmtR, signColor, fmtTradeR, ideaGroupSizes, ideaKeys, mergeIdea, computeStats, planCheck } from "@/lib/metrics";
 import Link from "next/link";
 import { Badge, Button, Card, EmptyState, Input, Kpi, Modal, OutcomePill, PageHeader, Select, TagChip, Tabs } from "@/components/ui/primitives";
 import { TradeModal } from "@/components/trades/TradeModal";
@@ -126,6 +126,10 @@ function JournalInner() {
   const [outcome, setOutcome] = useState("");
   const [tag, setTag] = useState("");
   const [range, setRange] = useState("all");
+  /** Filter dropdowns stay folded away until asked for; active ones keep them open. */
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = [pair, session, strategy, outcome, tag].filter(Boolean).length + (range !== "all" ? 1 : 0);
+  const clearFilters = () => { setPair(""); setSession(""); setStrategy(""); setOutcome(""); setTag(""); setRange("all"); };
   const [sort, setSort] = useState<SortKey>("date");
   const [dir, setDir] = useState<1 | -1>(-1);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -263,6 +267,14 @@ function JournalInner() {
         <div className="flex flex-wrap items-center gap-3">
           <Tabs tabs={["List", "Gallery"]} active={view} onChange={setView} />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pair, notes, tags…" className="max-w-60 flex-1" />
+          <Button variant={filtersOpen || activeFilters ? "subtle" : "ghost"} onClick={() => setFiltersOpen((v) => !v)}>
+            Filters{activeFilters ? ` (${activeFilters})` : ""}
+          </Button>
+          {activeFilters > 0 && (
+            <button type="button" onClick={clearFilters} className="text-xs text-mute underline-offset-2 hover:text-ink hover:underline">
+              Clear
+            </button>
+          )}
           <div className="ml-auto flex gap-2">
             {checked.size > 0 && (
               <Button variant="danger" onClick={() => askDelete(Array.from(checked))}>
@@ -281,6 +293,7 @@ function JournalInner() {
             )}
           </div>
         </div>
+        {(filtersOpen || activeFilters > 0) && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[120px] flex-1">
             <Select value={pair} onChange={(e) => setPair(e.target.value)}>
@@ -323,6 +336,7 @@ function JournalInner() {
             </Select>
           </div>
         </div>
+        )}
       </div>
 
       {filtered.length > 0 && (
@@ -364,13 +378,14 @@ function JournalInner() {
                   <Th label="Side" />
                   <Th label="Account" cls="hidden lg:table-cell" />
                   <Th label="Setup" cls="hidden md:table-cell" />
-                  <Th label="Entry" num cls="hidden xl:table-cell" />
-                  <Th label="Exit" num cls="hidden xl:table-cell" />
-                  <Th label="SL" num cls="hidden 2xl:table-cell" />
-                  <Th label="TP" num cls="hidden 2xl:table-cell" />
+                  <Th label="Entry" num cls="hidden 2xl:table-cell" />
+                  <Th label="Exit" num cls="hidden 2xl:table-cell" />
+                  <Th label="SL" num cls="hidden min-[1800px]:table-cell" />
+                  <Th label="TP" num cls="hidden min-[1800px]:table-cell" />
                   <Th label="P&L" k="pnl" num />
                   <Th label="R" k="rr" num />
-                  <Th label="Tags" cls="hidden lg:table-cell" />
+                  <Th label="Grade" cls="hidden lg:table-cell" />
+                  <Th label="Tags" cls="hidden 2xl:table-cell" />
                   <Th label="Plan" cls="hidden md:table-cell" />
                   <Th label="Result" />
                   <th className="num-col"><span className="sr-only">Actions</span></th>
@@ -391,13 +406,14 @@ function JournalInner() {
                     </td>
                     <td className="hidden max-w-[150px] truncate text-sub lg:table-cell" title={acctTitle(t)}>{acctLabel(t)}</td>
                     <td className="hidden max-w-[160px] truncate text-sub md:table-cell">{strategies.find((s) => s.id === t.strategyId)?.name ?? "—"}</td>
-                    <td className="num-col hidden font-mono text-sub xl:table-cell">{t.entry ?? "—"}</td>
-                    <td className="num-col hidden font-mono text-sub xl:table-cell">{t.exit ?? "—"}</td>
-                    <td className="num-col hidden font-mono text-mute 2xl:table-cell">{t.stopLoss ?? "—"}</td>
-                    <td className="num-col hidden font-mono text-mute 2xl:table-cell">{t.takeProfit ?? "—"}</td>
+                    <td className="num-col hidden font-mono text-sub 2xl:table-cell">{t.entry ?? "—"}</td>
+                    <td className="num-col hidden font-mono text-sub 2xl:table-cell">{t.exit ?? "—"}</td>
+                    <td className="num-col hidden font-mono text-mute min-[1800px]:table-cell">{t.stopLoss ?? "—"}</td>
+                    <td className="num-col hidden font-mono text-mute min-[1800px]:table-cell">{t.takeProfit ?? "—"}</td>
                     <td className={`num-col font-mono ${signColor(t.pnl)}`} title={acctTitle(t)}>{t.pnl !== 0 ? fmtMoney(t.pnl) : "—"}</td>
                     <td className={`num-col font-mono font-medium ${t.rrUnknown ? "text-mute" : signColor(t.rr)}`}>{fmtTradeR(t)}</td>
-                    <td className="hidden lg:table-cell">
+                    <td className="hidden font-mono text-xs text-sub lg:table-cell">{t.grade ?? "—"}</td>
+                    <td className="hidden 2xl:table-cell">
                       <div className="flex max-w-48 gap-1 overflow-hidden">
                         {t.tags.slice(0, 2).map((tag) => (
                           <span key={tag} className="truncate rounded-md border border-edge px-1.5 py-0.5 text-[10px] text-mute">{tag}</span>
@@ -406,7 +422,13 @@ function JournalInner() {
                       </div>
                     </td>
                     <td className="hidden md:table-cell">
-                      {t.followedPlan === true ? <Badge tone="pos">Followed</Badge> : t.followedPlan === false || (t.violations?.length ?? 0) > 0 ? <Badge tone="neg">Broke rules</Badge> : <span className="text-mute">—</span>}
+                      {(() => {
+                        // Same rule as every other screen; hover shows why.
+                        const c = planCheck(t);
+                        if (c.status === "followed") return <Badge tone="pos">Followed</Badge>;
+                        if (c.status === "broken") return <span title={c.reasons.join(" · ")}><Badge tone="neg">Broke plan</Badge></span>;
+                        return <span className="text-mute">—</span>;
+                      })()}
                     </td>
                     <td><OutcomePill rr={t.rr} pnl={t.pnl} /></td>
                     <td onClick={(e) => e.stopPropagation()}>

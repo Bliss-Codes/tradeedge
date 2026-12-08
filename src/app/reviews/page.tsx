@@ -22,6 +22,7 @@ import { availableBreakdownFields, fieldValueByName, strategyMap } from "@/lib/f
 import { Button, Card, EmptyState, SectionTitle, Stat, Tabs, inputCls } from "@/components/ui/primitives";
 import { GroupTable } from "@/components/ui/GroupTable";
 import { InsightsPanel } from "@/components/ui/InsightsPanel";
+import { DecisionsPanel } from "@/components/reviews/DecisionsPanel";
 import { BarRow } from "@/components/charts/EquityCurve";
 
 function startOfWeek(d: Date) {
@@ -215,6 +216,10 @@ export default function ReviewsPage() {
   const strategies = useApp((s) => s.strategies);
   const [view, setView] = useState("Weekly");
   const [cursor, setCursor] = useState(() => new Date());
+  // Old /decisions links arrive as ?tab=Decisions.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "Decisions") setView("Decisions");
+  }, []);
 
   const { from, to, label } = useMemo(() => {
     if (view === "Weekly") {
@@ -267,10 +272,22 @@ export default function ReviewsPage() {
 
   const periodKey = view === "Weekly" ? isoWeekKey(from) : `${cursor.getFullYear()}-M${String(cursor.getMonth() + 1).padStart(2, "0")}`;
 
+  const tabs = <Tabs tabs={["Weekly", "Monthly", "Decisions"]} active={view} onChange={(v) => setView(v)} />;
+
+  // Decisions: the same trades with money hidden — only the choices behind them.
+  if (view === "Decisions") {
+    return (
+      <div className="space-y-6">
+        {tabs}
+        <DecisionsPanel />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs tabs={["Weekly", "Monthly"]} active={view} onChange={(v) => setView(v)} />
+        {tabs}
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" onClick={() => move(-1)}>←</Button>
           <span className="min-w-36 text-center text-sm font-medium text-ink sm:min-w-48">{label}</span>

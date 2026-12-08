@@ -170,6 +170,28 @@ export interface ExecutionFinding {
   kind: "cut_early" | "let_run" | "on_plan" | "exceeded";
 }
 
+/**
+ * Where the exit price sat relative to the stop, in R (−1 = exactly at the stop).
+ * Uses prices only, so commission, swap and lot sizing can't distort it.
+ */
+export function exitPriceR(t: Trade): number | undefined {
+  const { entry, stopLoss: sl, exit, direction } = t;
+  if (entry === undefined || sl === undefined || exit === undefined) return undefined;
+  const risk = Math.abs(entry - sl);
+  if (risk <= 0) return undefined;
+  return (direction === "long" ? exit - entry : entry - exit) / risk;
+}
+
+/** Exit past the stop price by more than this (in R) means the stop wasn't where you planned. */
+const STOP_SLIP_R = 0.1;
+/** Losing this far beyond −1R can't be explained by costs or slippage — size or stop changed. */
+const OVERSIZE_R = 0.25;
+/** Without an exit price, allow this much beyond −1R for commission, swap and slippage. */
+const COST_TOLERANCE_R = 0.15;
+
+/** Exits that aren't a discretionary early close, even when they land short of target. */
+const NOT_A_HAND_CLOSE = new Set(["Take Profit", "Stop Loss", "Breakeven", "Partial Close"]);
+
 export function executionFindings(trades: Trade[]): ExecutionFinding[] {
   const out: ExecutionFinding[] = [];
   for (const t of trades) {
@@ -178,9 +200,21 @@ export function executionFindings(trades: Trade[]): ExecutionFinding[] {
     if (planned === undefined || planned <= 0) continue;
     const realized = t.rr;
     const capture = realized / planned;
+
+    // Let a loser run: the exit price went past the stop, or the loss is too big
+    // for costs to explain. A normal stop-out with commission is not a leak.
+    const px = exitPriceR(t);
+    const pastStop = px !== undefined ? px < -1 - STOP_SLIP_R : realized < -1 - COST_TOLERANCE_R;
+    const letRun = pastStop || realized < -1 - OVERSIZE_R;
+
+    // Cut a winner early: only a hand close (Manual Close, or no reason logged).
+    // A trailed stop, a hit target, a planned partial or a BE exit is the plan working.
+    const handClose = !t.exitReason || !NOT_A_HAND_CLOSE.has(t.exitReason);
+    const cutEarly = handClose && realized > 0 && capture < 0.7 && planned >= 1.5;
+
     let kind: ExecutionFinding["kind"];
-    if (realized < -1.05) kind = "let_run"; // lost more than 1R → stop moved / over-risk
-    else if (realized > 0 && capture < 0.7 && planned >= 1.5) kind = "cut_early";
+    if (letRun) kind = "let_run";
+    else if (cutEarly) kind = "cut_early";
     else if (capture >= 0.95) kind = "exceeded";
     else kind = "on_plan";
     out.push({ trade: t, planned, realized, capture, kind });
@@ -218,59 +252,122 @@ export function executionSummary(trades: Trade[]): ExecutionSummary {
   };
 }
 
-// ── prop-firm / SMC analytics ─────────────────────────────────────────
+// ── plan adherence: the ONE definition ────────────────────────────────
 
-/** Rule adherence = trades where the plan was followed ÷ total, as a %. */
 /**
- * Adherence over EVERY trade, not just the reviewed ones.
+ * Did this trade follow the plan? Every screen (Edge Score, adherence gauge,
+ * Trade Types, Decisions, insights, AI access) must answer this the same way,
+ * so it lives here and nowhere else.
  *
+ * Adherence is measured over EVERY trade, not just the reviewed ones.
  * Two wrong versions came before this. The first counted unreviewed trades as
  * rule breaks. The second measured only reviewed trades — but reviewing is
  * voluntary and nobody ticks "followed plan" on a trade they are ashamed of,
  * so the sample self-selected toward good trades and reported 90%+ adherence
  * for a trader who documented under half their entries.
  *
- * A live trade with no thesis IS a plan break — "no thesis, no entry" is the
- * rule, so an undocumented entry broke it by definition. That makes adherence
- * measurable across the whole book rather than the flattering subset.
+ * So: a live trade with no thesis IS a plan break — "no thesis, no entry" is
+ * the rule. The only trades left unjudged are imports still in the review
+ * inbox (saving one clears the flag, after which a missing thesis counts).
+ * Backtests have no live plan to break, so they pass unless something was logged against them.
  */
-export function followedRules(t: Trade): boolean {
-  if (t.followedPlan === false) return false;
-  if (t.violations.length > 0) return false;
-  if (t.respectedRisk === false) return false;
-  if (t.waitedForConfirmation === false) return false;
-  if (t.emotionBefore === "FOMO" || t.emotionBefore === "Revenge" || t.emotionBefore === "Frustrated") return false;
-  // Backtests have no plan to break; live trades need a documented thesis.
-  if (t.type === "live" && !(t.thesis ?? "").trim()) return false;
-  return true;
+export type PlanStatus = "followed" | "broken" | "unknown";
+export interface PlanCheck {
+  status: PlanStatus;
+  /** Every reason the trade counts as off-plan, in plain words. Empty unless broken. */
+  reasons: string[];
 }
 
+export const PLAN_BREAKS = {
+  noThesis: "Entered with no thesis",
+  deviated: "Deviated from the plan",
+  risk: "Broke risk rules",
+  confirmation: "Entered before confirmation",
+  htf: "Traded against HTF bias",
+  liquidity: "Didn't wait for liquidity",
+} as const;
+
+const REACTIVE_EMOTIONS = new Set(["FOMO", "Revenge", "Frustrated"]);
+
+export function planCheck(t: Trade): PlanCheck {
+  const reasons: string[] = [];
+  const hasThesis = Boolean((t.thesis ?? "").trim());
+  if (t.type === "live" && !hasThesis && !t.needsReview) reasons.push(PLAN_BREAKS.noThesis);
+  if (t.followedPlan === false) reasons.push(PLAN_BREAKS.deviated);
+  if (t.respectedRisk === false) reasons.push(PLAN_BREAKS.risk);
+  if (t.waitedForConfirmation === false) reasons.push(PLAN_BREAKS.confirmation);
+  if (t.followedHtfBias === false) reasons.push(PLAN_BREAKS.htf);
+  if (t.waitedForLiquidity === false) reasons.push(PLAN_BREAKS.liquidity);
+  if (t.emotionBefore && REACTIVE_EMOTIONS.has(t.emotionBefore)) reasons.push(`Entered feeling ${t.emotionBefore}`);
+  for (const v of t.violations) reasons.push(v);
+  // The same break can arrive twice (an old review tick and a violation chip) — count it once.
+  const seen = new Set<string>();
+  const unique = reasons.filter((r) => {
+    const k = r.trim().toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (unique.length) return { status: "broken", reasons: unique };
+  if (t.type === "live" && !hasThesis) return { status: "unknown", reasons }; // still in the import inbox
+  return { status: "followed", reasons };
+}
+
+/** True only when the plan was demonstrably followed. Unjudged trades return false. */
+export function followedRules(t: Trade): boolean {
+  return planCheck(t).status === "followed";
+}
+
+/** % of judged trades that followed the plan. Imports awaiting review are left out until reviewed. */
 export function ruleAdherence(trades: Trade[]): number {
-  if (trades.length === 0) return 0;
-  return (trades.filter(followedRules).length / trades.length) * 100;
+  let followed = 0,
+    judged = 0;
+  for (const t of trades) {
+    const s = planCheck(t).status;
+    if (s === "unknown") continue;
+    judged++;
+    if (s === "followed") followed++;
+  }
+  return judged ? (followed / judged) * 100 : 0;
 }
 
 export function adherenceDetail(trades: Trade[]): {
   pct: number;
   followed: number;
   total: number;
+  /** Trades that could be judged — the denominator of pct. */
+  judged: number;
+  /** Imports still waiting for review, so not judged yet. */
+  pending: number;
   /** How many were explicitly reviewed — context, not the denominator. */
   reviewed: number;
   coverage: number;
   noThesis: number;
 } {
-  const followed = trades.filter(followedRules).length;
+  let followed = 0,
+    pending = 0,
+    noThesis = 0;
+  for (const t of trades) {
+    const c = planCheck(t);
+    if (c.status === "followed") followed++;
+    else if (c.status === "unknown") pending++;
+    if (c.reasons.includes(PLAN_BREAKS.noThesis)) noThesis++;
+  }
+  const judged = trades.length - pending;
   const reviewed = trades.filter((t) => t.followedPlan !== undefined).length;
-  const noThesis = trades.filter((t) => t.type === "live" && !(t.thesis ?? "").trim()).length;
   return {
-    pct: trades.length ? (followed / trades.length) * 100 : 0,
+    pct: judged ? (followed / judged) * 100 : 0,
     followed,
     total: trades.length,
+    judged,
+    pending,
     reviewed,
     coverage: trades.length ? (reviewed / trades.length) * 100 : 0,
     noThesis,
   };
 }
+
+// ── prop-firm / SMC analytics ─────────────────────────────────────────
 
 export interface TrendPoint {
   label: string;
@@ -355,9 +452,10 @@ export function bestWorst(rows: GroupRow[], min = 1): { best?: GroupRow; worst?:
 }
 
 /** Most frequent rule violation across the given trades. */
+/** Most frequent plan break — violations and checklist breaks alike, via the shared planCheck rule. */
 export function mostCommonMistake(trades: Trade[]): { violation: string; count: number } | null {
   const map = new Map<string, number>();
-  for (const t of trades) for (const v of t.violations) map.set(v, (map.get(v) ?? 0) + 1);
+  for (const t of trades) for (const v of planCheck(t).reasons) map.set(v, (map.get(v) ?? 0) + 1);
   const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
   return sorted.length ? { violation: sorted[0][0], count: sorted[0][1] } : null;
 }
@@ -698,26 +796,45 @@ export interface BreakevenMiss {
   avgPeakR: number;
   /** The best one that got away. */
   maxPeakR: number;
-  /** R that would have been saved by moving to breakeven at the threshold. */
+  /** R the BE rule would have saved on those losers — the best case. */
   rSaved: number;
+  /** Winners that also reached `threshold` R, so a BE stop would have put them at risk. */
+  winnersAtRisk: number;
+  /** R those winners made — what the rule could cost if they had all pulled back to entry first. */
+  winnersAtRiskR: number;
+  /** Net effect if every at-risk winner had been stopped at BE — the worst case. */
+  rWorstCase: number;
 }
 
 /**
  * "Could have been breakeven": losing trades that first ran `threshold` R in
- * profit. Each one is a full R lost that a breakeven stop would have saved —
- * usually the cheapest available improvement in a trading system.
+ * profit. Each one is R that a breakeven stop would have saved.
+ *
+ * That is only half the ledger. The same rule also applies to winners: any
+ * winner that reached `threshold` R and then dipped back to entry before
+ * target would have been stopped out for nothing. The journal doesn't record
+ * the path after the peak, so the honest answer is a range — best case (no
+ * winner pulled back) to worst case (every at-risk winner did).
  */
 export function breakevenMisses(trades: Trade[], threshold = 1): BreakevenMiss {
-  const losers = trades.filter((t) => t.pnl < 0);
+  const r = trades.filter(hasR);
+  const losers = r.filter((t) => t.pnl < 0);
   const withData = losers.filter((t) => t.maxFavorableR !== undefined);
   const missed = withData.filter((t) => (t.maxFavorableR as number) >= threshold);
   const peaks = missed.map((t) => t.maxFavorableR as number);
+  // A winner that closed at ≥ threshold R certainly passed it; otherwise use its peak if logged.
+  const atRisk = r.filter((t) => t.pnl > 0 && (t.maxFavorableR ?? t.rr) >= threshold);
+  const rSaved = missed.reduce((s, t) => s + Math.abs(t.rr), 0);
+  const winnersAtRiskR = atRisk.reduce((s, t) => s + t.rr, 0);
   return {
     count: missed.length,
     withData: withData.length,
     avgPeakR: peaks.length ? peaks.reduce((a, b) => a + b, 0) / peaks.length : 0,
     maxPeakR: peaks.length ? Math.max(...peaks) : 0,
-    rSaved: missed.reduce((s, t) => s + Math.abs(t.rr), 0),
+    rSaved,
+    winnersAtRisk: atRisk.length,
+    winnersAtRiskR,
+    rWorstCase: rSaved - winnersAtRiskR,
   };
 }
 
@@ -825,19 +942,10 @@ export const TRADE_TYPES: QuadrantMeta[] = [
   },
 ];
 
-/**
- * A trade counts as "followed plan" when followedPlan is true, or when it has
- * a thesis and no violations logged. Explicit false, any violation, a
- * reactive entry emotion, or a missing thesis marks it off-plan.
- */
+/** Plan adherence for the Trade Types grid — the same rule as planCheck; undefined while unjudged. */
 export function followedPlanOf(t: Trade): boolean | undefined {
-  if (t.followedPlan === false) return false;
-  if (t.violations.length > 0) return false;
-  const reactive = t.emotionBefore === "FOMO" || t.emotionBefore === "Revenge" || t.emotionBefore === "Frustrated";
-  if (reactive) return false;
-  if (t.followedPlan === true) return true;
-  if ((t.thesis ?? "").trim()) return true;
-  return undefined; // not enough information to judge
+  const s = planCheck(t).status;
+  return s === "unknown" ? undefined : s === "followed";
 }
 
 export function quadrantOf(t: Trade): TradeType {

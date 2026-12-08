@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Trade } from "@/lib/types";
 import { useApp } from "@/stores/useApp";
-import { fmtDate, fmtMoney, fmtR, signColor, plannedRR, fmtTradeR } from "@/lib/metrics";
+import { fmtDate, fmtMoney, fmtR, signColor, fmtTradeR, executionFindings, planCheck } from "@/lib/metrics";
 import { Button, Modal, OutcomePill, TagChip } from "@/components/ui/primitives";
 import { ImageThumb, Lightbox } from "@/components/trades/Images";
 
@@ -95,7 +95,6 @@ export function TradeDetail({
             <Row label="Session" value={trade.session} />
             <Row label="Strategy" value={strategy?.name ?? "—"} />
             {trade.grade && <Row label="Grade" value={<span className="rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 font-mono text-xs text-accent">{trade.grade}</span>} />}
-            {trade.qualityScore && <Row label="Quality" value={<span className="font-mono">{trade.qualityScore}/5</span>} />}
             {(strategy?.fields ?? []).map((f) => {
               const v = trade.fieldValues?.[f.id];
               if (v === undefined || v === "") return null;
@@ -128,7 +127,6 @@ export function TradeDetail({
               <span className={`font-mono text-xl font-semibold ${signColor(trade.rrUnknown ? 0 : trade.rr)}`}>{fmtTradeR(trade)}</span>
               {trade.pnl !== 0 && <span className={`font-mono text-sm ${signColor(trade.pnl)}`}>{fmtMoney(trade.pnl, account?.currency)}</span>}
               {trade.exit !== undefined && <span className="font-mono text-sm text-mute">Exit {trade.exit}</span>}
-              {trade.emotionAfter && <span className="text-sm text-mute">Felt: {trade.emotionAfter}</span>}
             </div>
 
             {siblings && siblings.length > 1 && (
@@ -154,13 +152,14 @@ export function TradeDetail({
             )}
 
             {(() => {
-              const planned = plannedRR(trade);
-              if (planned === undefined || trade.rrUnknown) return null;
-              const capture = trade.rr / planned;
+              // Same classification the Execution analytics use, so a trade reads the same everywhere.
+              const f = executionFindings([trade])[0];
+              if (!f) return null;
+              const planned = f.planned;
               let note: { text: string; cls: string } | null = null;
-              if (trade.rr < -1.05) note = { text: `Lost ${trade.rr.toFixed(2)}R against a 1R stop — the stop was moved or the position was oversized.`, cls: "text-neg" };
-              else if (trade.rr > 0 && capture < 0.7 && planned >= 1.5) note = { text: `Planned ${planned.toFixed(2)}R, took ${trade.rr.toFixed(2)}R — about ${(planned - trade.rr).toFixed(1)}R left on the table.`, cls: "text-warn" };
-              else if (capture >= 0.95) note = { text: `Captured the full ${planned.toFixed(2)}R target. Textbook execution.`, cls: "text-pos" };
+              if (f.kind === "let_run") note = { text: `Lost ${trade.rr.toFixed(2)}R against a 1R stop — the exit was past the stop or the position was oversized.`, cls: "text-neg" };
+              else if (f.kind === "cut_early") note = { text: `Closed by hand at ${trade.rr.toFixed(2)}R of a ${planned.toFixed(2)}R plan. Did price go on to hit target?`, cls: "text-warn" };
+              else if (f.kind === "exceeded") note = { text: `Captured the full ${planned.toFixed(2)}R target. Textbook execution.`, cls: "text-pos" };
               return (
                 <div className="flex items-center justify-between rounded-lg border border-edge bg-card px-3 py-2 text-sm">
                   <span className="text-mute">Planned <span className="font-mono text-sub">{planned.toFixed(2)}R</span> · Realized <span className={`font-mono ${signColor(trade.rrUnknown ? 0 : trade.rr)}`}>{fmtTradeR(trade)}</span></span>
@@ -175,47 +174,32 @@ export function TradeDetail({
                 ))}
               </div>
             )}
-            {trade.notes && (
+            {(trade.notes || trade.lessons) && (
               <div>
-                <div className="mb-1 text-xs font-medium uppercase tracking-wider text-mute">Notes</div>
-                <p className="text-sm leading-relaxed text-sub">{trade.notes}</p>
+                <div className="mb-1 text-xs font-medium uppercase tracking-wider text-mute">Review &amp; lessons</div>
+                {[trade.notes, trade.lessons].filter(Boolean).map((txt, i) => (
+                  <p key={i} className="whitespace-pre-line text-sm leading-relaxed text-sub">{txt}</p>
+                ))}
               </div>
             )}
-            {trade.lessons && (
-              <div>
-                <div className="mb-1 text-xs font-medium uppercase tracking-wider text-mute">Lessons learned</div>
-                <p className="text-sm leading-relaxed text-sub">{trade.lessons}</p>
-              </div>
-            )}
-            {([
-              ["Followed HTF Bias", trade.followedHtfBias],
-              ["Waited for Liquidity", trade.waitedForLiquidity],
-              ["Waited for Confirmation", trade.waitedForConfirmation],
-              ["Respected Risk", trade.respectedRisk],
-              ["Followed Plan", trade.followedPlan],
-            ] as [string, boolean | undefined][]).some(([, v]) => v !== undefined) && (
-              <div>
-                <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Review checklist</div>
-                <div className="flex flex-wrap gap-2">
-                  {([
-                    ["Followed HTF Bias", trade.followedHtfBias],
-                    ["Waited for Liquidity", trade.waitedForLiquidity],
-                    ["Waited for Confirmation", trade.waitedForConfirmation],
-                    ["Respected Risk", trade.respectedRisk],
-                    ["Followed Plan", trade.followedPlan],
-                  ] as [string, boolean | undefined][]).map(([label, v]) => (
-                    <span
-                      key={label}
-                      className={`rounded-full border px-2.5 py-0.5 text-xs ${
-                        v === true ? "border-pos/40 bg-pos/10 text-pos" : v === false ? "border-neg/40 bg-neg/10 text-neg" : "border-edge text-mute"
-                      }`}
-                    >
-                      {v === true ? "✓" : v === false ? "✗" : "—"} {label}
-                    </span>
-                  ))}
+            {trade.type !== "backtest" && (() => {
+              const c = planCheck(trade);
+              if (c.status === "unknown") return null;
+              return (
+                <div>
+                  <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Plan</div>
+                  <div className="flex flex-wrap gap-2">
+                    {c.status === "followed" ? (
+                      <span className="rounded-full border border-pos/40 bg-pos/10 px-2.5 py-0.5 text-xs text-pos">✓ Followed the plan</span>
+                    ) : (
+                      c.reasons.map((r) => (
+                        <span key={r} className="rounded-full border border-neg/40 bg-neg/10 px-2.5 py-0.5 text-xs text-neg">✗ {r}</span>
+                      ))
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 

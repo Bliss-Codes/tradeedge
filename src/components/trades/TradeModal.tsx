@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Trade,
   TradeType,
@@ -9,7 +9,6 @@ import {
   VIOLATIONS,
   GRADES,
   EXIT_REASONS,
-  QUALITY_LABELS,
   COMMON_PAIRS,
   CustomFieldDef,
   Session,
@@ -22,7 +21,9 @@ import {
 import { useApp, useAllTags, uid } from "@/stores/useApp";
 import { Button, Field, Input, Modal, NumberInput, Select, TagChip, Textarea, OptionCards } from "@/components/ui/primitives";
 import { ImageUploader } from "@/components/trades/Images";
-import { plannedRR, fmtMoney, signColor } from "@/lib/metrics";
+import { plannedRR, fmtMoney } from "@/lib/metrics";
+import { computePosition } from "@/lib/position";
+import { computeChallengeState } from "@/lib/challenge";
 
 const num = (v: string) => (v.trim() === "" ? undefined : parseFloat(v));
 const str = (v?: number) => (v === undefined || v === null || Number.isNaN(v) ? "" : String(v));
@@ -190,14 +191,35 @@ export function TradeModal({
   const [saving, setSaving] = useState(false);
   /** Off-plan trades still get logged — they just get labelled as such. */
   const [offPlan, setOffPlan] = useState(false);
-  const [newTag, setNewTag] = useState("");
+  /** Session is derived from the entry time; the picker only opens to override it. */
+  const [sessionOpen, setSessionOpen] = useState(false);
+  /** Optional parts of the form stay folded on a new trade so logging stays short. */
+  const [moreExit, setMoreExit] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  /** Risk is one input: a % of the balance, or a cash amount when there's no balance to work from. */
+  const [riskInPct, setRiskInPct] = useState(true);
 
   useEffect(() => {
     if (open) {
-      setT(existing ? { ...existing } : seed ? { ...seed } : blank);
+      // Notes and lessons are one field now; fold older trades' lessons in so nothing is lost on save.
+      const fold = (tr: Trade): Trade => {
+        if (!(tr.lessons ?? "").trim()) return tr;
+        const notes = [tr.notes, tr.lessons].map((s) => (s ?? "").trim()).filter(Boolean).join("\n\n");
+        return { ...tr, notes, lessons: undefined };
+      };
+      // A new trade inherits your usual risk %; work out the cash amount now so sizing shows straight away.
+      setT(existing ? fold({ ...existing }) : seed ? fold({ ...seed }) : derive(blank));
       setAlsoOn(new Set());
       setOffPlan(existing?.followedPlan === false);
+      setSessionOpen(false);
+      setMoreExit(existing?.maxFavorableR != null);
+      setReviewOpen(!!existing);
+      const acct = accounts.find((a) => a.id === (existing ?? seed ?? blank).accountId);
+      const src = existing ?? seed;
+      setRiskInPct(!!acct && acct.balance > 0 && !(src && src.riskAmount != null && src.riskPercent == null));
     }
+    // Accounts only seed the risk mode on open; a balance change mustn't reset the form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, existing, seed, blank]);
 
   const set = <K extends keyof Trade>(key: K, value: Trade[K]) => setT((prev) => ({ ...prev, [key]: value }));
@@ -238,6 +260,18 @@ export function TradeModal({
 
   const selectedStrategy = strategies.find((s) => s.id === t.strategyId);
   const planned = plannedRR(t);
+
+  // Position size for the risk you've set (what the old Calculator page did), plus
+  // the Challenge Mode cap when this account is in a challenge.
+  const account = accounts.find((a) => a.id === t.accountId);
+  const challenge = useMemo(() => (account ? computeChallengeState(account, allTrades) : null), [account, allTrades]);
+  const sizing =
+    t.pair.trim() && t.riskAmount && t.entry !== undefined && t.stopLoss !== undefined
+      ? computePosition({ pair: t.pair, riskAmount: t.riskAmount, entry: t.entry, stopLoss: t.stopLoss, takeProfit: t.takeProfit })
+      : null;
+  const challengeStandDown = t.type === "live" && challenge !== null && challenge.suggestedRiskAmount <= 0;
+  const overChallengeCap =
+    challenge && t.riskAmount !== undefined && challenge.suggestedRiskAmount > 0 && t.riskAmount > challenge.suggestedRiskAmount + 0.01;
   const strategyFields = selectedStrategy?.fields ?? [];
 
   // Pair picker: your most-used pairs first (one-tap), then common ones; type anything too.
@@ -356,153 +390,141 @@ export function TradeModal({
     }
   };
 
-  const review: { key: keyof Trade; label: string }[] = [
-    { key: "respectedRisk", label: "Respected Risk" },
-    { key: "followedPlan", label: "Followed Plan" },
-  ];
-
   const localDate = t.date ? new Date(t.date) : new Date();
   const dateValue = new Date(localDate.getTime() - localDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
+  const typeOptions = [
+    { value: "live", label: "Live" },
+    { value: "forward", label: "Forward test" },
+    { value: "backtest", label: "Backtest" },
+  ];
+  const reactiveEmotion = t.emotionBefore === "FOMO" || t.emotionBefore === "Revenge" || t.emotionBefore === "Frustrated";
+
   return (
     <Modal open={open} onClose={onClose} title={existing ? "Edit trade" : "Log trade"} wide persistent>
-      <div className="space-y-6">
-        {isBacktest && (
-          <div className="rounded-xl border border-edge bg-surface/40 px-4 py-2.5 text-[11px] text-mute">
-            <span className="font-medium text-sub">Backtest mode — lean form.</span> Only pair, direction and outcome are
-            required. Setup fields stay available for edge research but are optional, and the psychology sections are
-            hidden since they only apply to trades you actually placed.
-          </div>
-        )}
-        {/* Decision gate. A reason is always required, but an off-plan trade is
-            still a real trade — blocking it would delete the most instructive
-            data in the journal. So the gate asks for honesty, not compliance. */}
-        {!existing && t.type === "live" && (
-          <div className={`rounded-xl border p-4 ${offPlan ? "border-warn/40 bg-warn/[0.06]" : "border-accent/30 bg-accent/5"}`}>
-            <div className="mb-1.5 flex items-center justify-between gap-3">
-              <span className={`text-xs font-semibold uppercase tracking-wider ${offPlan ? "text-warn" : "text-accent"}`}>
-                {offPlan ? "Off-plan — what happened?" : "Thesis — why this trade?"}
-              </span>
-              {!(t.thesis ?? "").trim() && <span className="text-[11px] text-mute">required</span>}
-            </div>
-            <Textarea
-              rows={2}
-              value={t.thesis ?? ""}
-              onChange={(e) => set("thesis", e.target.value || undefined)}
-              placeholder={
-                offPlan
-                  ? "Be honest: chased the move, revenge after the last loss, boredom, saw it late…"
-                  : "Liquidity taken, structure, POI, invalidation — before you enter."
-              }
-              autoFocus
-            />
-            <p className="mt-1.5 text-[11px] text-mute">
-              {offPlan
-                ? "Logging it honestly is what makes the data worth having. These trades are kept separate from your A-setups."
-                : "If you can't name the setup, it isn't one. This field is the trade filter, not paperwork."}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !offPlan;
-                setOffPlan(next);
-                set("followedPlan", next ? false : undefined);
-              }}
-              className={`mt-2.5 text-[11px] underline-offset-2 hover:underline ${offPlan ? "text-warn" : "text-mute hover:text-sub"}`}
-            >
-              {offPlan ? "← Actually this followed my plan" : "This one didn't follow my plan — log it anyway"}
-            </button>
-            <div className="mt-3 border-t border-accent/20 pt-3">
-              <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">How do you feel entering?</div>
-              <div className="flex flex-wrap gap-1.5">
-                {allEmotions.map((e) => {
-                  const on = t.emotionBefore === e;
-                  const risky = e === "FOMO" || e === "Revenge" || e === "Frustrated";
-                  return (
-                    <button
-                      key={e}
-                      type="button"
-                      onClick={() => set("emotionBefore", on ? undefined : e)}
-                      className={`rounded-full border px-3 py-1 text-xs transition ${
-                        on
-                          ? risky
-                            ? "border-neg bg-neg/15 text-neg"
-                            : "border-pos bg-pos/15 text-pos"
-                          : "border-edge text-mute hover:text-sub"
-                      }`}
-                    >
-                      {e}
-                    </button>
-                  );
-                })}
-                <AddChip label="emotion" onAdd={(v) => { addCustomEmotion(v); set("emotionBefore", v); }} />
-              </div>
-              {(t.emotionBefore === "FOMO" || t.emotionBefore === "Revenge" || t.emotionBefore === "Frustrated") && (
-                <p className="mt-2 text-[11px] text-neg">
-                  You named it — that&apos;s the hard part. Trades entered on this feeling are the ones that cost you. Still a valid setup?
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-        {/* Core */}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Field label="Account">
-            <Select value={t.accountId} onChange={(e) => set("accountId", e.target.value)}>
-              {activeAccounts.length === 0 && <option value="">No active accounts</option>}
-              {(existing ? accounts : activeAccounts).map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="Pair">
-            <Input
-              list="pair-options"
-              value={t.pair}
-              onChange={(e) => set("pair", e.target.value.toUpperCase())}
-              placeholder="Type or pick"
-            />
-            <datalist id="pair-options">
-              {pairOptions.map((p) => (
-                <option key={p} value={p} />
-              ))}
-            </datalist>
-          </Field>
-          <div>
-            <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Direction</div>
-            <div className="flex gap-1.5">
+      <div className="space-y-7">
+        {/* What kind of trade — first, because it changes the rest of the form. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-1 rounded-xl border border-edge bg-surface/40 p-1">
+            {typeOptions.map((o) => (
               <button
+                key={o.value}
                 type="button"
-                onClick={() => setPrice("direction", "long")}
-                className={`flex-1 rounded-xl border py-2 text-sm font-medium transition-colors ${
-                  t.direction === "long" ? "border-pos/50 bg-pos/20 text-pos" : "border-edge bg-surface text-mute hover:text-sub"
+                onClick={() => set("type", o.value as TradeType)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  t.type === o.value ? "bg-accent/15 text-accent" : "text-mute hover:text-sub"
                 }`}
               >
-                Long
+                {o.label}
               </button>
-              <button
-                type="button"
-                onClick={() => setPrice("direction", "short")}
-                className={`flex-1 rounded-xl border py-2 text-sm font-medium transition-colors ${
-                  t.direction === "short" ? "border-neg/50 bg-neg/20 text-neg" : "border-edge bg-surface text-mute hover:text-sub"
-                }`}
-              >
-                Short
-              </button>
-            </div>
+            ))}
           </div>
-          <Field label="Entry date & time">
-            <Input type="datetime-local" value={dateValue} onChange={(e) => { const iso = new Date(e.target.value).toISOString(); setT((prev) => ({ ...prev, date: iso, session: sessionFromDate(new Date(iso)) })); }} />
-          </Field>
+          {isBacktest && (
+            <span className="text-[11px] text-mute">Backtest: only pair, direction and outcome are required.</span>
+          )}
         </div>
 
-        {/* Same setup on several accounts? Link them so edge stats stay honest. */}
-        {!existing && accounts.length > 1 && (
-          <div className="rounded-xl border border-edge bg-surface/40 px-4 py-3">
-            <div className="text-xs font-medium uppercase tracking-wider text-mute">Also taken on</div>
-            <div className="mt-2 flex flex-wrap gap-2">
+        {/* 1 — The trade */}
+        <FormSection n={1} title="The trade">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <Field label="Account">
+              <Select value={t.accountId} onChange={(e) => set("accountId", e.target.value)}>
+                {activeAccounts.length === 0 && <option value="">No active accounts</option>}
+                {(existing ? accounts : activeAccounts).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Pair">
+              <Input
+                list="pair-options"
+                value={t.pair}
+                onChange={(e) => set("pair", e.target.value.toUpperCase())}
+                placeholder="Type or pick"
+              />
+              <datalist id="pair-options">
+                {pairOptions.map((p) => (
+                  <option key={p} value={p} />
+                ))}
+              </datalist>
+            </Field>
+            <div>
+              <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Direction</div>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPrice("direction", "long")}
+                  className={`flex-1 rounded-xl border py-2 text-sm font-medium transition-colors ${
+                    t.direction === "long" ? "border-pos/50 bg-pos/20 text-pos" : "border-edge bg-surface text-mute hover:text-sub"
+                  }`}
+                >
+                  Long
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrice("direction", "short")}
+                  className={`flex-1 rounded-xl border py-2 text-sm font-medium transition-colors ${
+                    t.direction === "short" ? "border-neg/50 bg-neg/20 text-neg" : "border-edge bg-surface text-mute hover:text-sub"
+                  }`}
+                >
+                  Short
+                </button>
+              </div>
+            </div>
+            <Field label="Entry date & time">
+              <Input type="datetime-local" value={dateValue} onChange={(e) => { const iso = new Date(e.target.value).toISOString(); setT((prev) => ({ ...prev, date: iso, session: sessionFromDate(new Date(iso)) })); }} />
+            </Field>
+          </div>
+
+          {/* Quick pairs sit right under the pair row — one tap. */}
+          {quickPairs.length > 0 && (
+            <div className="-mt-1 flex flex-wrap items-center gap-1.5">
+              {quickPairs.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => set("pair", p)}
+                  className={`rounded-full border px-2.5 py-0.5 font-mono text-xs transition-colors ${
+                    t.pair === p ? "border-accent/50 bg-accent/15 text-accent" : "border-edge bg-surface text-sub hover:border-accent/40"
+                  }`}
+                >
+                  {p}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-2">
+            <Field label="Strategy">
+              <Select value={t.strategyId ?? ""} onChange={(e) => set("strategyId", e.target.value || undefined)}>
+                <option value="">None</option>
+                {strategies.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {sessionOpen ? (
+              <OptionCards label="Session" value={t.session} options={SESSIONS} onChange={(v) => { if (v) { set("session", v as Session); setSessionOpen(false); } }} />
+            ) : (
+              <div className="flex h-10 items-center gap-2 text-sm">
+                <span className="text-xs font-medium uppercase tracking-wider text-mute">Session</span>
+                <span className="font-medium text-ink">{t.session}</span>
+                <span className="text-xs text-mute">from entry time ·</span>
+                <button type="button" onClick={() => setSessionOpen(true)} className="text-xs text-mute underline-offset-2 hover:text-sub hover:underline">
+                  change
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Same setup on several accounts? Link them so edge stats stay honest. */}
+          {!existing && activeAccounts.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-mute">Also taken on:</span>
               {activeAccounts.filter((a) => a.id !== t.accountId).map((a) => {
                 const on = alsoOn.has(a.id);
                 return (
@@ -516,149 +538,139 @@ export function TradeModal({
                         return next;
                       })
                     }
-                    className={`rounded-full border px-3 py-1 text-xs transition ${on ? "border-accent bg-accent/15 text-accent" : "border-edge text-mute hover:text-sub"}`}
+                    className={`rounded-full border px-3 py-0.5 text-xs transition ${on ? "border-accent bg-accent/15 text-accent" : "border-edge text-mute hover:text-sub"}`}
                   >
                     {on ? "✓ " : "+ "}{a.name}
                   </button>
                 );
               })}
+              {alsoOn.size > 0 && (
+                <span className="w-full text-[11px] text-mute">
+                  Logs {alsoOn.size + 1} linked trades, each sized to its own account. Analytics counts the setup once.
+                </span>
+              )}
             </div>
-            <p className="mt-2 text-[11px] text-mute">
-              {alsoOn.size > 0
-                ? `Logs ${alsoOn.size + 1} linked trades — each sized to its own account balance. Analytics counts this as ONE setup, so your sample size stays honest.`
-                : "Took this same idea on other accounts? Tick them — each gets its own P&L, but edge stats count the setup once."}
-            </p>
-          </div>
-        )}
-
-        {/* Quick pairs — one tap */}
-        {quickPairs.length > 0 && (
-          <div className="-mt-1 flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] uppercase tracking-wider text-mute">Quick:</span>
-            {quickPairs.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => set("pair", p)}
-                className={`rounded-full border px-2.5 py-0.5 font-mono text-xs transition-colors ${
-                  t.pair === p ? "border-accent/50 bg-accent/15 text-accent" : "border-edge bg-surface text-sub hover:border-accent/40"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="space-y-4">
-          <OptionCards label="Session" value={t.session} options={SESSIONS} onChange={(v) => v && set("session", v as Session)} />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <Field label="Strategy">
-              <Select value={t.strategyId ?? ""} onChange={(e) => set("strategyId", e.target.value || undefined)}>
-                <option value="">None</option>
-                {strategies.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <OptionCards
-              label="Type"
-              value={t.type}
-              options={[
-                { value: "live", label: "Live" },
-                { value: "forward", label: "Forward test" },
-                { value: "backtest", label: "Backtest" },
-              ]}
-              onChange={(v) => v && set("type", v as TradeType)}
-            />
-          </div>
-        </div>
-
-        {/* Strategy fields — defined by the selected strategy (any methodology) */}
-        {strategyFields.length > 0 && (
-          <div className="rounded-xl border border-edge bg-surface/40 p-4">
-            <div className="mb-3 text-xs font-medium uppercase tracking-wider text-accent">{selectedStrategy?.name} fields</div>
-            <div className="space-y-4">
-              {strategyFields.map((f) => (
-                <StrategyFieldInput key={f.id} def={f} value={t.fieldValues?.[f.id]} onChange={(v) => setFieldValue(f.id, v)} />
-              ))}
-            </div>
-          </div>
-        )}
-        {!t.strategyId && (
-          <p className="-mt-2 text-xs text-mute">
-            Tip: pick a strategy above to capture its custom fields (and feed the Breakdowns analytics). Create strategies under Strategies → templates included for SMC, Breakout, and Supply &amp; Demand.
-          </p>
-        )}
-
-        {/* Prices & risk */}
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-          <Field label="Entry"><NumberInput value={t.entry} onChange={(v) => setPrice("entry", v)} /></Field>
-          <Field label="Stop loss"><NumberInput value={t.stopLoss} onChange={(v) => setPrice("stopLoss", v)} /></Field>
-          <Field label="Take profit"><NumberInput value={t.takeProfit} onChange={(v) => setPrice("takeProfit", v)} /></Field>
-          <Field label="Exit"><NumberInput value={t.exit} onChange={(v) => setPrice("exit", v)} /></Field>
-          <Field label="Peak R reached">
-            <NumberInput
-              value={t.maxFavorableR}
-              onChange={(v) => set("maxFavorableR", v)}
-              placeholder="how far it ran in profit"
-            />
-          </Field>
-          <Field label="Risk %"><NumberInput value={t.riskPercent} onChange={setRiskPercent} /></Field>
-          <Field label="Risk amount ($)"><NumberInput value={t.riskAmount} onChange={setRiskAmount} /></Field>
-          <Field label="Lot size"><NumberInput value={t.lotSize} onChange={(v) => set("lotSize", v)} /></Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="RR"><NumberInput value={t.rr} onChange={setRR} /></Field>
-            <Field label="PnL"><NumberInput value={t.pnl} onChange={(v) => set("pnl", v ?? 0)} /></Field>
-          </div>
-          {t.rrUnknown && (
-            <p className="-mt-1 text-xs text-warn">R unknown (no stop loss on sync). Excluded from R stats until you enter RR or a stop loss.</p>
           )}
-        </div>
-        {(plannedRR(t) !== undefined || (t.entry != null && t.stopLoss != null && t.exit != null)) && (
-          <div className="-mt-1 flex flex-wrap gap-4 rounded-xl border border-edge bg-surface/40 px-4 py-2 text-xs">
-            {plannedRR(t) !== undefined && (
-              <span className="text-mute">Planned RR (entry→TP): <span className="font-mono font-semibold text-ink">{plannedRR(t)!.toFixed(2)}R</span></span>
-            )}
-            {t.entry != null && t.stopLoss != null && t.exit != null && (
-              <span className="text-mute">Realized RR (entry→exit): <span className={`font-mono font-semibold ${signColor(t.rr)}`}>{t.rr.toFixed(2)}R</span></span>
-            )}
-            {t.riskAmount != null && (
-              <span className="text-mute">PnL: <span className={`font-mono font-semibold ${signColor(t.pnl)}`}>{fmtMoney(t.pnl)}</span> <span className="text-mute">(RR × risk)</span></span>
-            )}
-            {t.entry != null && t.stopLoss != null && t.entry !== t.stopLoss &&
-              (t.stopLoss > t.entry ? "short" : "long") !== t.direction && (
+        </FormSection>
+
+        {/* 2 — The plan, as it stood before entry */}
+        <FormSection n={2} title="Your plan" hint="before entry">
+          {/* Decision gate. A reason is always required, but an off-plan trade is
+              still a real trade — blocking it would delete the most instructive
+              data in the journal. So the gate asks for honesty, not compliance. */}
+          {!existing && t.type === "live" ? (
+            <div className={`rounded-xl border p-4 ${offPlan ? "border-warn/40 bg-warn/[0.06]" : "border-accent/30 bg-accent/5"}`}>
+              <div className="mb-1.5 flex items-center justify-between gap-3">
+                <span className={`text-xs font-semibold uppercase tracking-wider ${offPlan ? "text-warn" : "text-accent"}`}>
+                  {offPlan ? "Off-plan — what happened?" : "Thesis — why this trade?"}
+                </span>
+                {!(t.thesis ?? "").trim() && <span className="text-[11px] text-mute">required</span>}
+              </div>
+              <Textarea
+                rows={2}
+                value={t.thesis ?? ""}
+                onChange={(e) => set("thesis", e.target.value || undefined)}
+                placeholder={
+                  offPlan
+                    ? "Be honest: chased the move, revenge after the last loss, boredom, saw it late…"
+                    : "Liquidity taken, structure, POI, invalidation — before you enter."
+                }
+              />
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-mute">
+                  {offPlan
+                    ? "Logging it honestly is what makes the data worth having."
+                    : "If you can't name the setup, it isn't one."}
+                </p>
                 <button
                   type="button"
-                  onClick={() => setPrice("direction", t.stopLoss! > t.entry! ? "short" : "long")}
-                  className="rounded-lg border border-warn/40 bg-warn/10 px-2 py-0.5 text-warn transition-colors hover:bg-warn/20"
+                  onClick={() => {
+                    const next = !offPlan;
+                    setOffPlan(next);
+                    set("followedPlan", next ? false : undefined);
+                  }}
+                  className={`text-[11px] underline-offset-2 hover:underline ${offPlan ? "text-warn" : "text-mute hover:text-sub"}`}
                 >
-                  Stop is {t.stopLoss > t.entry ? "above" : "below"} entry — looks like a {t.stopLoss > t.entry ? "Short" : "Long"}. Switch?
+                  {offPlan ? "← Actually this followed my plan" : "This one didn't follow my plan"}
                 </button>
-              )}
-          </div>
-        )}
+              </div>
+              <div className="mt-3 border-t border-accent/20 pt-3">
+                <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">How do you feel entering?</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {allEmotions.map((e) => {
+                    const on = t.emotionBefore === e;
+                    const risky = e === "FOMO" || e === "Revenge" || e === "Frustrated";
+                    return (
+                      <button
+                        key={e}
+                        type="button"
+                        onClick={() => set("emotionBefore", on ? undefined : e)}
+                        className={`rounded-full border px-3 py-1 text-xs transition ${
+                          on ? (risky ? "border-neg bg-neg/15 text-neg" : "border-pos bg-pos/15 text-pos") : "border-edge text-mute hover:text-sub"
+                        }`}
+                      >
+                        {e}
+                      </button>
+                    );
+                  })}
+                  <AddChip label="emotion" onAdd={(v) => { addCustomEmotion(v); set("emotionBefore", v); }} />
+                </div>
+                {reactiveEmotion && (
+                  <p className="mt-2 text-[11px] text-neg">
+                    You named it — that&apos;s the hard part. Trades entered on this feeling are the ones that cost you. Still a valid setup?
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : (
+            <Field label="Trade thesis">
+              <Textarea rows={2} value={t.thesis ?? ""} onChange={(e) => set("thesis", e.target.value || undefined)} placeholder="Why this trade, before entry." />
+            </Field>
+          )}
 
-        {/* One-tap outcome — fills RR + exit reason + PnL */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[10px] uppercase tracking-wider text-mute">Quick outcome:</span>
-          <button type="button" onClick={() => applyOutcome("tp")} className="rounded-xl border border-pos/30 bg-pos/10 px-3 py-1.5 text-sm text-pos transition-colors hover:bg-pos/20">
-            ✓ Win {planned !== undefined ? `(+${planned.toFixed(1)}R)` : "(TP)"}
-          </button>
-          <button type="button" onClick={() => applyOutcome("sl")} className="rounded-xl border border-neg/30 bg-neg/10 px-3 py-1.5 text-sm text-neg transition-colors hover:bg-neg/20">
-            ✗ Loss (−1R)
-          </button>
-          <button type="button" onClick={() => applyOutcome("be")} className="rounded-xl border border-edge bg-surface px-3 py-1.5 text-sm text-mute transition-colors hover:text-sub">
-            Breakeven
-          </button>
-          {t.riskAmount ? <span className="text-xs text-mute">PnL auto-fills from risk amount</span> : <span className="text-xs text-mute">Set a risk amount to auto-fill PnL</span>}
-        </div>
+          {/* Strategy fields — defined by the selected strategy (any methodology) */}
+          {strategyFields.length > 0 && (
+            <div className="rounded-xl border border-edge bg-surface/40 p-4">
+              <div className="mb-3 text-xs font-medium uppercase tracking-wider text-accent">{selectedStrategy?.name} fields</div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {strategyFields.map((f) => (
+                  <StrategyFieldInput key={f.id} def={f} value={t.fieldValues?.[f.id]} onChange={(v) => setFieldValue(f.id, v)} />
+                ))}
+              </div>
+            </div>
+          )}
 
-        {/* Grade · quality · exit */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
+          {/* Strategy checklist — ticked at the moment of entry (live only). */}
+          {!isBacktest && selectedStrategy && selectedStrategy.checklist.length > 0 && (
+            <div className="rounded-xl border border-edge bg-surface/40 p-4">
+              <div className="mb-2 flex items-center justify-between">
+                <div className="text-xs font-medium uppercase tracking-wider text-mute">{selectedStrategy.name} checklist</div>
+                <span className="font-mono text-xs text-mute">
+                  {(t.checklistDone ?? []).filter((c) => selectedStrategy.checklist.includes(c)).length}/{selectedStrategy.checklist.length}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {selectedStrategy.checklist.map((item) => {
+                  const done = (t.checklistDone ?? []).includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => toggleChecklistItem(item)}
+                      className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${done ? "text-sub" : "text-mute hover:text-sub"}`}
+                    >
+                      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${done ? "border-accent bg-accent/20 text-accent" : "border-edge"}`}>
+                        {done ? "✓" : ""}
+                      </span>
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="max-w-sm">
             <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Setup grade *</div>
             <div className="flex gap-1.5">
               {GRADES.map((g) => (
@@ -675,191 +687,196 @@ export function TradeModal({
               ))}
             </div>
           </div>
-          <div>
-            <div className="mb-1.5 flex items-center justify-between text-xs font-medium uppercase tracking-wider text-mute">
-              <span>Quality score</span>
-              <span className="text-mute normal-case">{t.qualityScore ? QUALITY_LABELS[t.qualityScore] : ""}</span>
-            </div>
-            <div className="flex gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  title={QUALITY_LABELS[n]}
-                  onClick={() => set("qualityScore", t.qualityScore === n ? undefined : n)}
-                  className={`flex-1 rounded-xl border py-2 font-mono text-sm transition-colors ${
-                    t.qualityScore === n ? "border-accent/50 bg-accent/15 text-accent" : "border-edge bg-surface text-mute hover:text-sub"
-                  }`}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <OptionCards
-          label="Exit reason"
-          value={t.exitReason}
-          options={EXIT_REASONS}
-          clearable
-          onChange={(v) => set("exitReason", v as ExitReason | undefined)}
-        />
-
-        {/* Planned RR read-out */}
-        <div className="flex items-center gap-2 rounded-xl border border-edge bg-surface/50 px-3 py-2 text-sm">
-          <span className="text-xs font-medium uppercase tracking-wider text-mute">Planned RR</span>
-          {planned !== undefined ? (
-            <span className="font-mono text-sub">{planned.toFixed(2)}R <span className="text-mute">from entry / SL / TP</span></span>
-          ) : (
-            <span className="text-mute">Add entry, stop & target to compute</span>
+          {strategies.length === 0 && (
+            <p className="text-xs text-mute">
+              Tip: pick a strategy in step 1 to get its fields and checklist here. Templates for SMC, Breakout and Supply &amp; Demand are under Strategies.
+            </p>
           )}
-        </div>
+        </FormSection>
 
-        {/* Trade review checklist — live only. Discipline questions have no
-            meaning on a trade you never actually placed. */}
-        {!isBacktest && (
-        <div className="rounded-xl border border-edge bg-surface/40 p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <div className="text-xs font-medium uppercase tracking-wider text-mute">Trade review</div>
-            <span className="font-mono text-xs text-mute">{review.filter((r) => t[r.key] === true).length}/{review.length}</span>
-          </div>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-            {review.map((r) => {
-              const done = t[r.key] === true;
-              return (
-                <button
-                  key={r.key}
-                  type="button"
-                  onClick={() => set(r.key, (done ? false : true) as never)}
-                  className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${done ? "text-sub" : "text-mute hover:text-sub"}`}
-                >
-                  <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${done ? "border-accent bg-accent/20 text-accent" : "border-edge"}`}>
-                    {done ? "✓" : ""}
-                  </span>
-                  {r.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        )}
-
-        {/* Strategy checklist (live, only when a strategy with a checklist is selected) */}
-        {!isBacktest && selectedStrategy && selectedStrategy.checklist.length > 0 && (
-          <div className="rounded-xl border border-edge bg-surface/50 p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <div className="text-xs font-medium uppercase tracking-wider text-mute">{selectedStrategy.name} checklist</div>
-              <span className="font-mono text-xs text-mute">
-                {(t.checklistDone ?? []).filter((c) => selectedStrategy.checklist.includes(c)).length}/{selectedStrategy.checklist.length}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-              {selectedStrategy.checklist.map((item) => {
-                const done = (t.checklistDone ?? []).includes(item);
-                return (
+        {/* 3 — Prices, risk and size */}
+        <FormSection n={3} title="Prices & risk">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+            <Field label="Entry"><NumberInput value={t.entry} onChange={(v) => setPrice("entry", v)} /></Field>
+            <Field label="Stop loss"><NumberInput value={t.stopLoss} onChange={(v) => setPrice("stopLoss", v)} /></Field>
+            <Field label="Take profit"><NumberInput value={t.takeProfit} onChange={(v) => setPrice("takeProfit", v)} /></Field>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-[12px] font-medium text-sub">
+                <span>{riskInPct ? "Risk %" : `Risk (${account?.currency ?? "$"})`}</span>
+                {!!account && account.balance > 0 && (
                   <button
-                    key={item}
                     type="button"
-                    onClick={() => toggleChecklistItem(item)}
-                    className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${done ? "text-sub" : "text-mute hover:text-sub"}`}
+                    onClick={() => setRiskInPct((v) => !v)}
+                    className="text-[11px] font-normal text-mute underline-offset-2 hover:text-sub hover:underline"
+                    title={riskInPct ? "Enter the cash amount instead" : "Enter a % of the balance instead"}
                   >
-                    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${done ? "border-accent bg-accent/20 text-accent" : "border-edge"}`}>
-                      {done ? "✓" : ""}
-                    </span>
-                    {item}
+                    {riskInPct ? `in ${account.currency}` : "in %"}
                   </button>
-                );
-              })}
+                )}
+              </div>
+              {riskInPct ? (
+                <NumberInput value={t.riskPercent} onChange={setRiskPercent} />
+              ) : (
+                <NumberInput value={t.riskAmount} onChange={setRiskAmount} />
+              )}
             </div>
+            <Field label="Lot size"><NumberInput value={t.lotSize} onChange={(v) => set("lotSize", v)} /></Field>
           </div>
-        )}
 
-        {/* Tags */}
-        <div>
-          <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Tags</div>
-          <div className="flex flex-wrap gap-2">
-            {allTags.map((tag) => (
-              <TagChip key={tag} tag={tag} active={t.tags.includes(tag)} onClick={() => toggleTag(tag)} />
-            ))}
-          </div>
-          <div className="mt-2 flex gap-2">
-            <Input
-              value={newTag}
-              onChange={(e) => setNewTag(e.target.value)}
-              placeholder="New tag…"
-              className="max-w-44"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && newTag.trim()) {
-                  e.preventDefault();
-                  addCustomTag(newTag);
-                  toggleTag(newTag.trim());
-                  setNewTag("");
-                }
-              }}
-            />
-            <Button
-              variant="ghost"
-              onClick={() => {
-                if (!newTag.trim()) return;
-                addCustomTag(newTag);
-                toggleTag(newTag.trim());
-                setNewTag("");
-              }}
-            >
-              Add tag
-            </Button>
-          </div>
-        </div>
-
-        {/* Psychology */}
-        {!isBacktest && (
-        <div className="space-y-4">
-          {existing && (
-            <OptionCards label="Emotion before" value={t.emotionBefore} options={allEmotions} clearable onChange={(v) => set("emotionBefore", v as Emotion | undefined)} />
+          {(planned !== undefined || sizing || t.riskAmount || overChallengeCap || challengeStandDown) && (
+            <div className="space-y-1.5 rounded-xl border border-edge bg-surface/40 px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+                {planned !== undefined && (
+                  <span className="text-mute">Planned RR <span className="font-mono font-semibold text-ink">{planned.toFixed(2)}R</span></span>
+                )}
+                {!!t.riskAmount && (
+                  <span className="text-mute">
+                    Risking <span className="font-mono font-semibold text-ink">{fmtMoney(t.riskAmount, account?.currency ?? "USD")}</span>
+                    {riskInPct && t.riskPercent != null ? "" : account && account.balance > 0 ? ` · ${((t.riskAmount / account.balance) * 100).toFixed(2)}% of balance` : ""}
+                  </span>
+                )}
+                {sizing && (
+                  <span className="text-mute">
+                    Size <span className="font-mono font-semibold text-ink">{sizing.lots.toFixed(2)} lots</span>
+                    <span> · {sizing.stopPips.toFixed(1)} pip stop</span>
+                  </span>
+                )}
+                {sizing && sizing.lots > 0 && t.lotSize !== sizing.lots && (
+                  <button
+                    type="button"
+                    onClick={() => set("lotSize", sizing.lots)}
+                    className="rounded-lg border border-accent/40 bg-accent/10 px-2 py-0.5 text-accent transition-colors hover:bg-accent/20"
+                  >
+                    Use {sizing.lots.toFixed(2)} lots
+                  </button>
+                )}
+                {t.entry != null && t.stopLoss != null && t.entry !== t.stopLoss && (t.stopLoss > t.entry ? "short" : "long") !== t.direction && (
+                  <button
+                    type="button"
+                    onClick={() => setPrice("direction", t.stopLoss! > t.entry! ? "short" : "long")}
+                    className="rounded-lg border border-warn/40 bg-warn/10 px-2 py-0.5 text-warn transition-colors hover:bg-warn/20"
+                  >
+                    Stop is {t.stopLoss > t.entry ? "above" : "below"} entry — looks like a {t.stopLoss > t.entry ? "Short" : "Long"}. Switch?
+                  </button>
+                )}
+              </div>
+              {sizing?.warnings.map((w) => (
+                <div key={w} className="text-warn">{w}</div>
+              ))}
+              {challengeStandDown && <div className="text-neg">Challenge Mode: no risk available today — stand down.</div>}
+              {overChallengeCap && challenge && (
+                <div className="text-warn">
+                  Above your challenge cap of {fmtMoney(challenge.suggestedRiskAmount, account?.currency ?? "USD")} ({challenge.suggestedRiskPct.toFixed(2)}%) for this trade.
+                </div>
+              )}
+            </div>
           )}
+        </FormSection>
+
+        {/* 4 — How it ended */}
+        <FormSection n={4} title="Result">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => applyOutcome("tp")} className="rounded-xl border border-pos/30 bg-pos/10 px-3 py-1.5 text-sm text-pos transition-colors hover:bg-pos/20">
+              ✓ Hit target {planned !== undefined ? `(+${planned.toFixed(1)}R)` : ""}
+            </button>
+            <button type="button" onClick={() => applyOutcome("sl")} className="rounded-xl border border-neg/30 bg-neg/10 px-3 py-1.5 text-sm text-neg transition-colors hover:bg-neg/20">
+              ✗ Stopped out (−1R)
+            </button>
+            <button type="button" onClick={() => applyOutcome("be")} className="rounded-xl border border-edge bg-surface px-3 py-1.5 text-sm text-mute transition-colors hover:text-sub">
+              Breakeven
+            </button>
+            <span className="text-xs text-mute">or fill in the exit below</span>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <Field label="Exit price"><NumberInput value={t.exit} onChange={(v) => setPrice("exit", v)} /></Field>
+            <Field label="R multiple"><NumberInput value={t.rr} onChange={setRR} /></Field>
+            <Field label={`P&L (${account?.currency ?? "$"})`}><NumberInput value={t.pnl} onChange={(v) => set("pnl", v ?? 0)} /></Field>
+          </div>
+          {t.rrUnknown && (
+            <p className="-mt-1 text-xs text-warn">R unknown (no stop loss on sync). Excluded from R stats until you enter R or a stop loss.</p>
+          )}
+          {moreExit ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-[180px_1fr]">
+              <Field label="Peak R reached">
+                <NumberInput value={t.maxFavorableR} onChange={(v) => set("maxFavorableR", v)} placeholder="best R before close" />
+              </Field>
+              <OptionCards
+                label="Exit reason"
+                value={t.exitReason}
+                options={EXIT_REASONS}
+                clearable
+                onChange={(v) => set("exitReason", v as ExitReason | undefined)}
+              />
+            </div>
+          ) : (
+            <MoreButton onClick={() => setMoreExit(true)}>
+              Peak R &amp; exit reason{t.exitReason ? ` · ${t.exitReason}` : ""}
+              <span className="text-faint"> — peak R powers the &ldquo;cut early&rdquo; and breakeven checks</span>
+            </MoreButton>
+          )}
+        </FormSection>
+
+        {/* 5 — Looking back */}
+        <FormSection n={5} title="Review" hint={reviewOpen ? undefined : "optional — easier once it's closed"}>
+          {!reviewOpen ? (
+            <MoreButton onClick={() => setReviewOpen(true)}>
+              Violations, review &amp; lessons, tags, screenshots
+              {(t.violations.length > 0 || t.tags.length > 0) && (
+                <span className="text-faint"> · {t.violations.length + t.tags.length} picked</span>
+              )}
+            </MoreButton>
+          ) : (<>
+          {!isBacktest && existing && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <OptionCards
+                label="Did it follow your plan?"
+                value={t.followedPlan === undefined ? undefined : t.followedPlan ? "yes" : "no"}
+                options={[{ value: "yes", label: "Followed it" }, { value: "no", label: "Broke it" }]}
+                clearable
+                onChange={(v) => set("followedPlan", v === undefined ? undefined : v === "yes")}
+              />
+              <OptionCards label="Emotion before" value={t.emotionBefore} options={allEmotions} clearable onChange={(v) => set("emotionBefore", v as Emotion | undefined)} />
+            </div>
+          )}
+          {!isBacktest && (
+            <div>
+              <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Rule violations</div>
+              <div className="flex flex-wrap gap-2">
+                {allViolations.map((v) => (
+                  <TagChip key={v} tag={v} active={t.violations.includes(v)} onClick={() => toggleViolation(v)} />
+                ))}
+                <AddChip label="violation" onAdd={(v) => { addCustomViolation(v); toggleViolation(v); }} />
+              </div>
+            </div>
+          )}
+          <Field label="Review & lessons">
+            <Textarea rows={3} value={t.notes ?? ""} onChange={(e) => set("notes", e.target.value || undefined)} placeholder="How it played out, and what you'd do differently." />
+          </Field>
           <div>
-            <OptionCards label="Emotion after" value={t.emotionAfter} options={allEmotions} clearable onChange={(v) => set("emotionAfter", v as Emotion | undefined)} />
-            <div className="mt-2">
-              <AddChip label="emotion" onAdd={(v) => { addCustomEmotion(v); set("emotionAfter", v); }} />
+            <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Tags</div>
+            <div className="flex flex-wrap items-center gap-2">
+              {allTags.map((tag) => (
+                <TagChip key={tag} tag={tag} active={t.tags.includes(tag)} onClick={() => toggleTag(tag)} />
+              ))}
+              <AddChip label="tag" onAdd={(v) => { addCustomTag(v); toggleTag(v); }} />
             </div>
           </div>
-        </div>
-        )}
-
-        {/* Rule violations — live only. */}
-        {!isBacktest && (
-        <div>
-          <div className="mb-1.5 text-xs font-medium uppercase tracking-wider text-mute">Rule violations</div>
-          <div className="flex flex-wrap gap-2">
-            {allViolations.map((v) => (
-              <TagChip key={v} tag={v} active={t.violations.includes(v)} onClick={() => toggleViolation(v)} />
-            ))}
-            <AddChip label="violation" onAdd={(v) => { addCustomViolation(v); toggleViolation(v); }} />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <ImageUploader label="Before screenshots" ids={t.beforeImageIds} onChange={(ids) => set("beforeImageIds", ids)} />
+            <ImageUploader label="After screenshots" ids={t.afterImageIds} onChange={(ids) => set("afterImageIds", ids)} />
           </div>
-        </div>
-        )}
+          </>)}
+        </FormSection>
 
-        {/* Narrative */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {(existing || t.type === "backtest") && (
-            <Field label="Trade thesis"><Textarea rows={3} value={t.thesis ?? ""} onChange={(e) => set("thesis", e.target.value || undefined)} placeholder="Why this trade, before entry." /></Field>
-          )}
-          <Field label="Notes"><Textarea rows={3} value={t.notes ?? ""} onChange={(e) => set("notes", e.target.value || undefined)} placeholder="Execution notes." /></Field>
-          <Field label="Lessons learned"><Textarea rows={3} value={t.lessons ?? ""} onChange={(e) => set("lessons", e.target.value || undefined)} placeholder="After review." /></Field>
-        </div>
-
-        {/* Screenshots */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <ImageUploader label="Before screenshots" ids={t.beforeImageIds} onChange={(ids) => set("beforeImageIds", ids)} />
-          <ImageUploader label="After screenshots" ids={t.afterImageIds} onChange={(ids) => set("afterImageIds", ids)} />
-        </div>
-
-        <div className="flex items-center justify-between gap-3 border-t border-edge pt-4">
+        <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-3 border-t border-edge bg-card px-1 pb-1 pt-4">
           <div className="text-xs text-mute">
             {saveError ? (
               <span className="text-neg">{saveError}</span>
             ) : missing.length > 0 ? (
-              <span className="text-warn">Required: {missing.join(", ")}</span>
+              <span className="text-warn" title={`Required: ${missing.join(", ")}`}>
+                <span className="sm:hidden">{missing.length} required left</span>
+                <span className="hidden sm:inline">Required: {missing.join(", ")}</span>
+              </span>
             ) : (
               <span className="text-pos">All required fields complete</span>
             )}
@@ -873,5 +890,32 @@ export function TradeModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Opens a folded, optional part of the form. */
+function MoreButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full rounded-xl border border-dashed border-edge px-3 py-2 text-left text-xs text-mute transition-colors hover:border-mute hover:text-sub"
+    >
+      + {children}
+    </button>
+  );
+}
+
+/** A numbered step in the trade form, so the long form reads in the order you fill it. */
+function FormSection({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center gap-2.5 border-b border-edge pb-2">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent/15 font-mono text-[11px] font-semibold text-accent">{n}</span>
+        <h3 className="text-sm font-semibold text-ink">{title}</h3>
+        {hint && <span className="text-xs text-mute">{hint}</span>}
+      </div>
+      {children}
+    </section>
   );
 }

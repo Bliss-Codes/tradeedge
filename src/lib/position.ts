@@ -67,7 +67,9 @@ export interface SizingResult {
   warnings: string[];
 }
 
-const floor2 = (v: number) => Math.floor(v * 100) / 100;
+// Round down to 0.01 lots, with a tiny tolerance so float noise (20 pips stored as 20.0000000001)
+// can't knock a whole 0.01 lot off an exact size.
+const floor2 = (v: number) => Math.floor(v * 100 + 1e-9) / 100;
 
 export function computePosition(input: SizingInput): SizingResult | null {
   const spec = specFor(input.pair);

@@ -114,7 +114,7 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
       edgeScore: score ? { total: score.total, parts: score.components.map((c) => ({ part: c.label, score: Math.round(c.score), detail: c.detail })) } : "needs 10+ trades",
       accounts: d.accounts.map((a) => ({ name: a.name, type: a.type, archived: !!a.archived, executions: live.filter((t) => t.accountId === a.id).length })),
       strategies: d.strategies.map((s) => s.name),
-      topFindings: buildInsights(ideas, d.strategies).slice(0, 5).map((i) => ({ tone: i.tone, title: i.title, detail: i.detail })),
+      topFindings: buildInsights(ideas, d.strategies).slice(0, 5).map((i) => ({ tone: i.tone, title: i.title, detail: i.detail, confidence: i.confidence, sample: i.sample })),
     });
   });
 
@@ -215,7 +215,7 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
   }, async (f) => {
     const d = await data();
     const list = filtered(d, { ...f, count_by: "idea" });
-    return text({ basedOnTrades: list.length, findings: buildInsights(list, d.strategies).map((i) => ({ tone: i.tone, title: i.title, detail: i.detail, impactR: r2(i.impactR) })) });
+    return text({ basedOnTrades: list.length, findings: buildInsights(list, d.strategies).map((i) => ({ tone: i.tone, title: i.title, detail: i.detail, confidence: i.confidence, sample: i.sample, impactR: r2(i.impactR) })) });
   });
 
   server.registerTool("get_edge_score", {
