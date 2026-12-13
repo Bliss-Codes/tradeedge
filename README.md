@@ -72,7 +72,16 @@ By default Supabase requires email confirmation for new sign-ups. For solo use y
 
 Writes are granular and optimistic: each change updates the UI instantly and writes a single row in the background — not the whole dataset. Export / full backup / restore still work in both modes, so you can move data between local and cloud or between accounts.
 
-> Security note: the `anon` key is meant to be public (it's safe in the browser) — your data is protected by Row Level Security, not by hiding the key. Never put the `service_role` key in this app.
+> Security note: the `anon` key is meant to be public (it's safe in the browser) — your data is protected by Row Level Security, not by hiding the key. The `service_role` key bypasses that, so it must never reach the browser: it is only read by server routes (AI access, mentor links and MT5 EA sync), as `SUPABASE_SERVICE_ROLE_KEY` with no `NEXT_PUBLIC_` prefix, set in your host's environment variables.
+
+## Letting an AI audit your trades
+
+Two ways, both read-only:
+
+- **Audit pack (any mode, any AI).** Settings → Integrations → *Download audit pack*. One Markdown file with your stats, the trade-by-trade audit, how far trades ran, breached accounts, strategies, reviews and every trade, plus instructions for the AI. Upload it to Claude, ChatGPT or Gemini and ask for an audit. Tick *Hide dollar amounts* to share R only.
+- **Live connection (MCP, cloud mode).** The deployed app serves a remote MCP server at `/api/mcp/<token>` (or `/api/mcp` with `Authorization: Bearer <token>`). Setup once: run `supabase/20261105_mcp_tokens.sql` in the SQL editor and set `SUPABASE_SERVICE_ROLE_KEY` on your host. Then Settings → Integrations → AI access → *Create AI link*, and paste the link into the AI app (Claude: Customize → Connectors → Add custom connector; Claude Code: `claude mcp add --transport http tradeedge <link>`). Each link can be revoked, and can be limited to R only.
+
+  Tools: `get_journal_summary`, `get_performance`, `breakdown`, `list_trades`, `get_trade`, `get_insights`, `get_edge_score`, `get_daily_pnl`, `list_accounts`, `list_strategies`, `list_reviews`, `audit_trades`, `get_trade_runs`, `get_breaches`. Prompts: `weekly_review`, `find_my_leaks`, `pre_session_check`, `audit_my_trades`.
 
 
 

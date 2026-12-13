@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/stores/useApp";
 import { supabase } from "@/lib/supabase/client";
 import { Button, Card, SectionTitle } from "@/components/ui/primitives";
+import { buildAuditPack } from "@/lib/auditPack";
+import { download } from "@/lib/csv";
 
 interface TokenRow {
   token: string;
@@ -27,6 +29,7 @@ export function AiAccess() {
   const [hideMoney, setHideMoney] = useState(false);
   const [msg, setMsg] = useState("");
   const [shown, setShown] = useState<string | null>(null);
+  const [packHideMoney, setPackHideMoney] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase || !user) return;
@@ -57,7 +60,10 @@ export function AiAccess() {
     <Card>
       <SectionTitle>AI access (MCP)</SectionTitle>
       {!supabase || !user ? (
-        <p className="text-sm text-mute">AI access needs cloud mode (Supabase) and a signed-in account, because the AI connects to your deployed site.</p>
+        <p className="text-sm text-mute">
+          A live connection (MCP) lets Claude and other AI apps query your journal directly. It needs cloud mode (Supabase) and a signed-in account, because the AI
+          connects to your deployed site. Until then, use the audit pack below.
+        </p>
       ) : (
         <>
           <p className="mb-3 text-sm text-mute">
@@ -106,6 +112,31 @@ export function AiAccess() {
           </div>
         </>
       )}
+
+      {/* Works in every mode, and with any AI chat: no connection, just a file to upload. */}
+      <div className="mt-5 border-t border-edge pt-4">
+        <div className="text-sm font-medium text-ink">Audit pack for any AI chat</div>
+        <p className="mt-1 text-sm text-mute">
+          One file with your stats, the trade-by-trade audit, how far trades ran, breaches, strategies, reviews and every trade. Upload it to Claude, ChatGPT or
+          Gemini and ask for an audit. The instructions for the AI are inside. Nothing is sent anywhere until you upload it.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button
+            variant="ghost"
+            onClick={() => {
+              const s = useApp.getState();
+              const md = buildAuditPack({ trades: s.trades, accounts: s.accounts, strategies: s.strategies, reviews: s.reviews, hideMoney: packHideMoney });
+              download(`tradeedge-audit-${new Date().toISOString().slice(0, 10)}.md`, md, "text/markdown");
+            }}
+          >
+            Download audit pack
+          </Button>
+          <label className="flex items-center gap-2 text-sm text-mute">
+            <input type="checkbox" checked={packHideMoney} onChange={(e) => setPackHideMoney(e.target.checked)} />
+            Hide dollar amounts (R only)
+          </label>
+        </div>
+      </div>
     </Card>
   );
 }
