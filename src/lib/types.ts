@@ -125,6 +125,33 @@ export const DEFAULT_TAGS = [
   "ChoCH",
 ];
 
+/** The prop firm's rule that ended the account. */
+export const BREACH_RULES = [
+  "Daily loss limit",
+  "Max drawdown",
+  "Max risk / lot size",
+  "Consistency rule",
+  "News trading",
+  "Weekend / overnight holding",
+  "Inactivity",
+  "Prohibited strategy",
+  "Other",
+] as const;
+export type BreachRule = (typeof BREACH_RULES)[number] | (string & {});
+
+/** Why a prop account failed: the firm's rule, and which of your own rules you broke on the way. */
+export interface AccountBreach {
+  /** Day the account was breached, YYYY-MM-DD. */
+  date: string;
+  /** Firm rule(s) that were hit. */
+  firmRules: BreachRule[];
+  /** Your own trading rules broken in the lead-up (same list as trade violations). */
+  rulesBroken: Violation[];
+  /** What happened, in your words. */
+  note?: string;
+  markedAt: string;
+}
+
 export interface Account {
   id: string;
   name: string;
@@ -142,6 +169,8 @@ export interface Account {
   maxDrawdownLimit?: number; // max peak-to-trough drawdown (account currency)
   /** Challenge Mode config (see lib/challenge.ts) — rides along in the jsonb snapshot. */
   challenge?: import("@/lib/challenge").ChallengeConfig;
+  /** Set when the account was failed/breached. Rides in the jsonb snapshot, no migration. */
+  breach?: AccountBreach;
   createdAt: string;
 }
 
@@ -183,6 +212,13 @@ export interface Trade {
    * Comes free from MT5 sync; entered manually otherwise.
    */
   maxFavorableR?: number;
+  /**
+   * How far price went after you were out, in R from entry (same scale as
+   * maxFavorableR). A 2R TP that price carried to 5R is 5. A stop-out that
+   * then reversed to +3R is 3. Answers "is my target too close?" and "was my
+   * stop too tight?". Entered manually.
+   */
+  maxAfterExitR?: number;
   stopLoss?: number;
   takeProfit?: number;
   riskPercent?: number;

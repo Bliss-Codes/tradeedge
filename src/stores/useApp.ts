@@ -223,6 +223,8 @@ export const useApp = create<AppState>((set, get) => ({
       emotionAfter: source.emotionAfter, violations: source.violations, tags: source.tags, notes: source.notes, thesis: source.thesis,
       lessons: source.lessons, checklistDone: source.checklistDone, fieldValues: source.fieldValues,
       beforeImageIds: source.beforeImageIds, afterImageIds: source.afterImageIds, needsReview: source.needsReview,
+      // Same chart, same price path: how far it ran is shared by every copy of the idea.
+      maxFavorableR: source.maxFavorableR, maxAfterExitR: source.maxAfterExitR,
     };
     const updated = sib.map((t) => ({ ...t, ...shared }));
     const byId = new Map(updated.map((t) => [t.id, t]));

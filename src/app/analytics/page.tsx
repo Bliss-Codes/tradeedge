@@ -46,6 +46,8 @@ import { EquityCurve, BarRow } from "@/components/charts/EquityCurve";
 import { SessionRadar } from "@/components/charts/SessionRadar";
 import { GRADES, EXIT_REASONS, SESSIONS, outcomeOf, Trade } from "@/lib/types";
 import { PsychologyPanel } from "@/components/analytics/PsychologyPanel";
+import { BreachPanel } from "@/components/analytics/BreachPanel";
+import { RunsPanel } from "@/components/analytics/RunsPanel";
 import { availableBreakdownFields, fieldValueByName, strategyMap } from "@/lib/fields";
 
 const TABS = [
@@ -63,6 +65,7 @@ const TABS = [
   "Execution",
   "Violations",
   "Risk spirals",
+  "Breaches",
 ];
 
 /** Two-level navigation: five sections, each grouping the existing analysis views. */
@@ -71,7 +74,7 @@ const SECTIONS: Record<string, string[]> = {
   Breakdown: ["Breakdowns", "Pairs", "Sessions", "Strategies", "Accounts", "Tags", "Timing"],
   Execution: ["Exits", "Execution", "Grades"],
   Risk: ["Risk spirals"],
-  Behavior: ["Violations", "Psychology"],
+  Behavior: ["Violations", "Psychology", "Breaches"],
 };
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -1232,10 +1235,13 @@ export default function AnalyticsPage() {
               </Card>
             </>
           )}
+          <RunsPanel trades={trades} />
         </div>
       )}
 
       {tab === "Psychology" && <PsychologyPanel trades={trades} currency={currency} />}
+
+      {tab === "Breaches" && <BreachPanel />}
 
       {tab === "Pairs" && (
         <Card>

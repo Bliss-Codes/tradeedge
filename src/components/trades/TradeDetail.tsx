@@ -105,6 +105,22 @@ export function TradeDetail({
             {!trade.fieldValues && trade.poiType && <Row label="POI" value={trade.poiType} />}
             {!trade.fieldValues && trade.liquidityTaken && <Row label="Liquidity taken" value={trade.liquidityTaken} />}
             {trade.exitReason && <Row label="Exit reason" value={trade.exitReason} />}
+            {trade.maxFavorableR !== undefined && (
+              <Row label={trade.pnl < 0 ? "Ran for you before the stop" : "Best before close"} value={<span className="font-mono">{fmtR(trade.maxFavorableR)}</span>} />
+            )}
+            {trade.maxAfterExitR !== undefined && (
+              <Row
+                label={trade.pnl < 0 ? "After the stop it reached" : "After your exit it reached"}
+                value={
+                  <span className="font-mono">
+                    {fmtR(trade.maxAfterExitR)}
+                    {!trade.rrUnknown && trade.maxAfterExitR - trade.rr >= 0.5 && trade.pnl > 0 && (
+                      <span className="text-mute"> ({fmtR(trade.maxAfterExitR - trade.rr)} past exit)</span>
+                    )}
+                  </span>
+                }
+              />
+            )}
             {trade.entry !== undefined && <Row label="Entry" value={<span className="font-mono">{trade.entry}</span>} />}
             {trade.stopLoss !== undefined && <Row label="Stop loss" value={<span className="font-mono">{trade.stopLoss}</span>} />}
             {trade.takeProfit !== undefined && <Row label="Take profit" value={<span className="font-mono">{trade.takeProfit}</span>} />}

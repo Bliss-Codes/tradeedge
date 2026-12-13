@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useApp, uid } from "@/stores/useApp";
 import { Account, ACCOUNT_TYPES, AccountType } from "@/lib/types";
@@ -9,6 +10,8 @@ import { Button, Card, EmptyState, Field, Input, Modal, NumberInput, PageHeader,
 import { ConnectDrawer } from "@/components/accounts/ConnectDrawer";
 import { Mt5StatusPill, timeAgo } from "@/components/accounts/Mt5Status";
 import { useMt5Links, linkState } from "@/lib/useMt5Links";
+import { BreachModal } from "@/components/accounts/BreachModal";
+import { breachSummary, isPropAccount } from "@/lib/breach";
 
 function AccountModal({ open, onClose, existing }: { open: boolean; onClose: () => void; existing?: Account | null }) {
   const addAccount = useApp((s) => s.addAccount);
@@ -129,6 +132,8 @@ export default function AccountsPage() {
   const [editing, setEditing] = useState<Account | null>(null);
   const [confirming, setConfirming] = useState<Account | null>(null);
   const [showArchived, setShowArchived] = useState(true);
+  const [breaching, setBreaching] = useState<Account | null>(null);
+  const breaches = useMemo(() => breachSummary(accounts, trades), [accounts, trades]);
 
   const active = accounts.filter((a) => !a.archived);
   const archived = accounts.filter((a) => a.archived);
@@ -148,6 +153,16 @@ export default function AccountsPage() {
           <div className="font-medium text-ink">{a.name}</div>
           <div className="mt-0.5 flex items-center gap-2 text-xs text-mute">
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${typeBadge[a.type]}`}>{a.type}</span>
+            {a.breach && (
+              <button
+                type="button"
+                onClick={() => setBreaching(a)}
+                title={[a.breach.firmRules.join(", "), a.breach.rulesBroken.length ? `You broke: ${a.breach.rulesBroken.join(", ")}` : ""].filter(Boolean).join(" · ") || "No reason recorded yet"}
+                className="whitespace-nowrap rounded-full bg-neg/15 px-2 py-0.5 text-[10px] font-medium text-neg hover:bg-neg/25"
+              >
+                Breached {new Date(a.breach.date + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+              </button>
+            )}
             {Array.from(new Set([a.broker, a.propFirm].filter(Boolean))).join(" · ")}
           </div>
         </td>
@@ -166,6 +181,14 @@ export default function AccountsPage() {
               { label: "Import MT5 report", onClick: () => setDrawer({ open: true, accountId: a.id, view: "file" }) },
               { label: link ? (state === "online" ? "EA sync details" : "Reconnect EA sync") : "Set up EA sync", onClick: () => setDrawer({ open: true, accountId: a.id, view: "mt5" }) },
               { label: "Edit", onClick: () => setEditing(a) },
+              ...(a.breach
+                ? [
+                    { label: "Breach details…", onClick: () => setBreaching(a) },
+                    { label: "Undo breach", onClick: () => updateAccount({ ...a, breach: undefined }) },
+                  ]
+                : isPropAccount(a)
+                  ? [{ label: "Mark as breached…", onClick: () => setBreaching(a), danger: true }]
+                  : []),
               a.archived ? { label: "Restore", onClick: () => updateAccount({ ...a, archived: false }) } : { label: "Archive", onClick: () => updateAccount({ ...a, archived: true }) },
               { label: "Delete…", onClick: () => setConfirming(a), danger: true },
             ]}
@@ -205,6 +228,26 @@ export default function AccountsPage() {
         }
       />
 
+      {breaches.breached > 0 && (
+        <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+          <div className="text-sm">
+            <span className="font-semibold text-neg">{breaches.breached}</span>
+            <span className="text-sub"> of {breaches.propAccounts} prop account{breaches.propAccounts === 1 ? "" : "s"} breached</span>
+          </div>
+          {breaches.firmRules[0] && (
+            <div className="text-sm text-mute">
+              Most often: <span className="text-ink">{breaches.firmRules[0].key}</span> ({breaches.firmRules[0].count})
+            </div>
+          )}
+          {breaches.rulesBroken[0] && (
+            <div className="text-sm text-mute">
+              Rule you break most: <span className="text-warn">{breaches.rulesBroken[0].key}</span> ({breaches.rulesBroken[0].count} of {breaches.breached})
+            </div>
+          )}
+          <Link href="/analytics?tab=Breaches" className="ml-auto text-sm text-accent hover:underline">Breach analytics →</Link>
+        </Card>
+      )}
+
       {accounts.length === 0 ? (
         <EmptyState title="No accounts yet" body="Connect your MT5 account for automatic sync, or create one by hand. Every trade belongs to one account." action={<Button onClick={() => setDrawer({ open: true, accountId: null })}>Add account</Button>} />
       ) : (
@@ -230,13 +273,14 @@ export default function AccountsPage() {
       <ConnectDrawer key={`${drawer.accountId ?? "new"}-${drawer.view ?? "choose"}`} open={drawer.open} initialAccountId={drawer.accountId} initialView={drawer.view} onClose={() => setDrawer({ open: false, accountId: null })} onManual={() => setCreateOpen(true)} />
       {createOpen && <AccountModal open onClose={() => setCreateOpen(false)} />}
       {editing && <AccountModal open onClose={() => setEditing(null)} existing={editing} />}
+      {breaching && <BreachModal key={breaching.id} account={breaching} onClose={() => setBreaching(null)} />}
       {confirming && (
         <Modal open onClose={() => setConfirming(null)} title="Delete account permanently">
           <p className="text-sm text-sub">
             Deleting <span className="font-medium text-ink">{confirming.name}</span> also <span className="text-neg">permanently removes its {trades.filter((t) => t.accountId === confirming.id).length} trades</span> and their stats. This can&apos;t be undone.
           </p>
           <p className="mt-2 text-sm text-mute">
-            If this is a finished or blown prop account, use <span className="font-medium text-ink">Archive</span> instead — it keeps the trade history for review and just hides the account from your active view.
+            If this is a finished account, use <span className="font-medium text-ink">Archive</span> instead — it keeps the trade history for review and just hides the account from your active view. A blown prop account? <span className="font-medium text-ink">Mark as breached</span> from the ⋮ menu so your breach analytics can learn from it.
           </p>
           <div className="mt-5 flex justify-end gap-2">
             {!confirming.archived && (

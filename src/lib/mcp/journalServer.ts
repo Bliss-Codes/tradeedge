@@ -88,7 +88,7 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
     notes: full ? t.notes : t.notes?.slice(0, 300),
     ...(full ? {
       thesis: t.thesis, lessons: t.lessons, entry: t.entry, exit: t.exit, stopLoss: t.stopLoss, takeProfit: t.takeProfit,
-      maxFavorableR: t.maxFavorableR, fieldValues: t.fieldValues, checklistDone: t.checklistDone,
+      maxFavorableR: t.maxFavorableR, maxAfterExitR: t.maxAfterExitR, fieldValues: t.fieldValues, checklistDone: t.checklistDone,
       ...(d.hideMoney ? {} : { riskAmount: t.riskAmount, lotSize: t.lotSize }),
     } : {}),
   });

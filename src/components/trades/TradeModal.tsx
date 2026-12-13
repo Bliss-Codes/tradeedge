@@ -21,7 +21,7 @@ import {
 import { useApp, useAllTags, uid } from "@/stores/useApp";
 import { Button, Field, Input, Modal, NumberInput, Select, TagChip, Textarea, OptionCards } from "@/components/ui/primitives";
 import { ImageUploader } from "@/components/trades/Images";
-import { plannedRR, fmtMoney } from "@/lib/metrics";
+import { plannedRR, fmtMoney, fmtR } from "@/lib/metrics";
 import { computePosition } from "@/lib/position";
 import { computeChallengeState } from "@/lib/challenge";
 
@@ -212,7 +212,7 @@ export function TradeModal({
       setAlsoOn(new Set());
       setOffPlan(existing?.followedPlan === false);
       setSessionOpen(false);
-      setMoreExit(existing?.maxFavorableR != null);
+      setMoreExit(false);
       setReviewOpen(!!existing);
       const acct = accounts.find((a) => a.id === (existing ?? seed ?? blank).accountId);
       const src = existing ?? seed;
@@ -399,6 +399,23 @@ export function TradeModal({
     { value: "backtest", label: "Backtest" },
   ];
   const reactiveEmotion = t.emotionBefore === "FOMO" || t.emotionBefore === "Revenge" || t.emotionBefore === "Frustrated";
+
+  // How-far-it-ran: label the two inputs for the outcome, and say what the numbers mean right away.
+  const isLoss = !t.rrUnknown && (t.rr < 0 || t.exitReason === "Stop Loss");
+  const isWin = !t.rrUnknown && t.rr > 0 && !isLoss;
+  const runNotes: { text: string; tone: "warn" | "info" }[] = [];
+  if (isWin && t.maxFavorableR != null && t.maxFavorableR < t.rr - 0.01) {
+    runNotes.push({ tone: "warn", text: `The best it reached can't be below where you closed (${fmtR(t.rr)}). Check that number.` });
+  }
+  if (isLoss && t.maxFavorableR != null && t.maxFavorableR >= 1) {
+    runNotes.push({ tone: "info", text: `It was up ${fmtR(t.maxFavorableR)} before stopping you out. A breakeven stop at +1R would have saved this one.` });
+  }
+  if (isLoss && t.maxAfterExitR != null && planned !== undefined && t.maxAfterExitR >= planned - 0.02) {
+    runNotes.push({ tone: "warn", text: `After stopping you out it reached your target (${fmtR(planned)}). The stop may be too tight for this setup.` });
+  }
+  if (isWin && t.maxAfterExitR != null && t.maxAfterExitR - t.rr >= 1) {
+    runNotes.push({ tone: "info", text: `It ran ${fmtR(t.maxAfterExitR - t.rr)} past your exit.` });
+  }
 
   return (
     <Modal open={open} onClose={onClose} title={existing ? "Edit trade" : "Log trade"} wide persistent>
@@ -795,23 +812,41 @@ export function TradeModal({
           {t.rrUnknown && (
             <p className="-mt-1 text-xs text-warn">R unknown (no stop loss on sync). Excluded from R stats until you enter R or a stop loss.</p>
           )}
-          {moreExit ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-[180px_1fr]">
-              <Field label="Peak R reached">
-                <NumberInput value={t.maxFavorableR} onChange={(v) => set("maxFavorableR", v)} placeholder="best R before close" />
-              </Field>
-              <OptionCards
-                label="Exit reason"
-                value={t.exitReason}
-                options={EXIT_REASONS}
-                clearable
-                onChange={(v) => set("exitReason", v as ExitReason | undefined)}
-              />
+          {/* How far it ran — either side of your exit. Feeds the breakeven, stop and target analysis. */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <RunInput
+              label={isLoss ? "How far it ran for you before the stop" : isWin ? "Best it reached before you closed" : "Furthest it ran in your favour"}
+              example={isLoss ? "Up +0.8R before stopping out? Enter 0.8" : "Peak before you closed, in R"}
+              value={t.maxFavorableR}
+              onChange={(v) => set("maxFavorableR", v)}
+              trade={t}
+            />
+            <RunInput
+              label={isLoss ? "Where it went after the stop" : t.exitReason === "Take Profit" ? "How far it ran after your TP" : "Furthest it went after you closed"}
+              example={isLoss ? "Reversed to +3R after the stop? Enter 3" : "TP at 2R, carried on to 5R? Enter 5"}
+              value={t.maxAfterExitR}
+              onChange={(v) => set("maxAfterExitR", v)}
+              trade={t}
+            />
+          </div>
+          {runNotes.length > 0 && (
+            <div className="-mt-1 space-y-0.5 text-xs">
+              {runNotes.map((n) => (
+                <p key={n.text} className={n.tone === "warn" ? "text-warn" : "text-mute"}>{n.text}</p>
+              ))}
             </div>
+          )}
+          {moreExit ? (
+            <OptionCards
+              label="Exit reason"
+              value={t.exitReason}
+              options={EXIT_REASONS}
+              clearable
+              onChange={(v) => set("exitReason", v as ExitReason | undefined)}
+            />
           ) : (
             <MoreButton onClick={() => setMoreExit(true)}>
-              Peak R &amp; exit reason{t.exitReason ? ` · ${t.exitReason}` : ""}
-              <span className="text-faint"> — peak R powers the &ldquo;cut early&rdquo; and breakeven checks</span>
+              Exit reason{t.exitReason ? ` · ${t.exitReason}` : ""}
             </MoreButton>
           )}
         </FormSection>
@@ -890,6 +925,59 @@ export function TradeModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * A "how far did it run" input. Stored in R; when entry and stop are set you
+ * can type the price instead and it converts, since that's what you read off the chart.
+ */
+function RunInput({
+  label,
+  example,
+  value,
+  onChange,
+  trade,
+}: {
+  label: string;
+  example: string;
+  value: number | undefined;
+  onChange: (v: number | undefined) => void;
+  trade: Trade;
+}) {
+  const [byPrice, setByPrice] = useState(false);
+  const [price, setPrice] = useState<number | undefined>(undefined);
+  const risk = trade.entry != null && trade.stopLoss != null ? Math.abs(trade.entry - trade.stopLoss) : 0;
+  const canPrice = risk > 0;
+  const toR = (p: number) => +(((trade.direction === "long" ? p - trade.entry! : trade.entry! - p) / risk).toFixed(2));
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-[12px] font-medium text-sub">
+        <span>{label}</span>
+        {canPrice && (
+          <button
+            type="button"
+            onClick={() => { setByPrice((v) => !v); setPrice(undefined); }}
+            className="shrink-0 text-[11px] font-normal text-mute underline-offset-2 hover:text-sub hover:underline"
+          >
+            {byPrice ? "in R" : "by price"}
+          </button>
+        )}
+      </div>
+      {byPrice && canPrice ? (
+        <>
+          <NumberInput
+            value={price}
+            onChange={(p) => { setPrice(p); onChange(p === undefined ? undefined : toR(p)); }}
+            placeholder="Price it reached"
+          />
+          <p className="mt-1 text-[11px] text-mute">{value !== undefined ? `= ${value > 0 ? "+" : ""}${value.toFixed(2)}R from entry` : "Converted to R from your entry and stop"}</p>
+        </>
+      ) : (
+        <NumberInput value={value} onChange={onChange} placeholder={example} />
+      )}
+    </div>
   );
 }
 
