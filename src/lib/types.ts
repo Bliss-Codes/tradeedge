@@ -171,7 +171,20 @@ export interface Account {
   challenge?: import("@/lib/challenge").ChallengeConfig;
   /** Set when the account was failed/breached. Rides in the jsonb snapshot, no migration. */
   breach?: AccountBreach;
+  /** What the challenge cost to buy, in the account currency (prop accounts). */
+  challengeFee?: number;
+  /** Money actually paid out to you from this account. */
+  payouts?: Payout[];
   createdAt: string;
+}
+
+/** A withdrawal you received from a funded account. */
+export interface Payout {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  amount: number;
+  note?: string;
 }
 
 export type FieldType = "select" | "text" | "number" | "boolean";
@@ -183,6 +196,12 @@ export interface CustomFieldDef {
   type: FieldType;
   options?: string[]; // for select
   required?: boolean; // must be filled to save a trade using this strategy
+  /**
+   * Select options that mean "there is no valid setup" (e.g. "No Clear POI").
+   * Picking one warns at entry, and analytics splits valid from invalid setups.
+   * Unset: options starting "No clear", "No valid", "No setup", "None" or "Invalid" count.
+   */
+  invalidOptions?: string[];
 }
 
 export interface Strategy {

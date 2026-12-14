@@ -1,5 +1,6 @@
 import { Trade, Strategy, hasR } from "@/lib/types";
 import { executionSummary, fmtR, fmtPct, computeStats, planCheck } from "@/lib/metrics";
+import { setupQuality } from "@/lib/quality";
 
 export type InsightTone = "good" | "bad" | "watch";
 /**
@@ -236,6 +237,19 @@ export function buildInsights(trades: Trade[], strategies: Strategy[]): Insight[
         sample,
       });
     }
+  }
+
+  // Trades your own setup fields called "no setup" (e.g. "No Clear POI"): known before entry.
+  const q = setupQuality(trades, strategies);
+  if (q.invalid.total >= MIN_SAMPLE && q.invalid.netRR < 0) {
+    insights.push({
+      tone: "bad",
+      title: "Invalid setups are costing you",
+      detail: `${q.invalid.total} trades where a setup field said there was no setup made ${fmtR(q.invalid.netRR)} (${q.invalid.wins} won). Valid setups made ${fmtR(q.valid.netRR)} over ${q.valid.total} trades. If a field can't get a real answer, skip the trade.`,
+      impactR: Math.abs(q.invalid.netRR),
+      confidence: q.invalid.total >= CONFIRM_SAMPLE ? "confirmed" : "early",
+      sample: q.invalid.total,
+    });
   }
 
   return insights.sort((a, b) => b.impactR - a.impactR).slice(0, 6);

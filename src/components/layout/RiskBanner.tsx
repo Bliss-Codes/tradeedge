@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useApp } from "@/stores/useApp";
+import { isPropAccount } from "@/lib/breach";
 import { riskStatus, fmtMoney } from "@/lib/metrics";
 import { Account } from "@/lib/types";
 
@@ -61,6 +63,39 @@ function AccountRisk({ account }: { account: Account }) {
   );
 }
 
+/**
+ * Fridays: most prop firms forbid (or charge for) holding over the weekend, and
+ * it ends accounts that were otherwise doing fine. One dismissible line.
+ */
+function WeekendReminder({ accounts }: { accounts: Account[] }) {
+  const [day, setDay] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState(true);
+  useEffect(() => {
+    const now = new Date();
+    const key = now.toISOString().slice(0, 10);
+    setDay(now.getDay() === 5 ? key : null);
+    setDismissed(localStorage.getItem("te-weekend-reminder") === key);
+  }, []);
+  const prop = accounts.filter((a) => !a.archived && isPropAccount(a) && !a.breach);
+  if (!day || dismissed || prop.length === 0) return null;
+  const lost = accounts.filter((a) => a.breach?.firmRules.some((r) => /weekend/i.test(r)));
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm">
+      <div className="text-warn">
+        <span className="font-semibold">It&apos;s Friday:</span> close your prop-account trades before the weekend.
+        {lost.length > 0 && <span className="text-sub"> You lost {lost.map((a) => a.name).join(", ")} to the weekend rule.</span>}
+      </div>
+      <button
+        type="button"
+        onClick={() => { localStorage.setItem("te-weekend-reminder", day); setDismissed(true); }}
+        className="ml-auto shrink-0 text-xs text-mute hover:text-sub"
+      >
+        Got it
+      </button>
+    </div>
+  );
+}
+
 /** Surfaces daily-loss / drawdown warnings for accounts with limits set. */
 export function RiskBanner() {
   const accounts = useApp((s) => s.accounts);
@@ -69,6 +104,7 @@ export function RiskBanner() {
   if (shown.length === 0) return null;
   return (
     <div className="space-y-3">
+      <WeekendReminder accounts={accounts} />
       {shown.map((a) => (
         <AccountRisk key={a.id} account={a} />
       ))}

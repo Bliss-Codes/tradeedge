@@ -8,6 +8,7 @@ import { Button, Card, EmptyState, Field, Input, Modal, Select, TagChip, Textare
 import { Sparkline } from "@/components/charts/Primitives";
 import { useAllTags } from "@/stores/useApp";
 import { STRATEGY_TEMPLATES } from "@/lib/data/templates";
+import { invalidOptionsOf } from "@/lib/quality";
 
 function OptionsInput({ value, onChange, className = "" }: { value: string[]; onChange: (arr: string[]) => void; className?: string }) {
   const [text, setText] = useState(value.join(", "));
@@ -63,6 +64,31 @@ function FieldBuilder({ fields, onChange }: { fields: CustomFieldDef[]; onChange
               value={f.options ?? []}
               onChange={(arr) => update(f.id, { options: arr })}
             />
+          )}
+          {f.type === "select" && (f.options ?? []).length > 0 && (
+            <div className="mt-2">
+              <div className="mb-1 text-[11px] text-mute">Answers that mean there&apos;s no valid setup (warned at entry, split out in Analytics → Setup quality):</div>
+              <div className="flex flex-wrap gap-1.5">
+                {(f.options ?? []).map((o) => {
+                  const bad = invalidOptionsOf(f).includes(o);
+                  return (
+                    <button
+                      key={o}
+                      type="button"
+                      onClick={() => {
+                        const cur = invalidOptionsOf(f);
+                        update(f.id, { invalidOptions: bad ? cur.filter((x) => x !== o) : [...cur, o] });
+                      }}
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                        bad ? "border-neg/50 bg-neg/15 text-neg" : "border-edge text-mute hover:text-sub"
+                      }`}
+                    >
+                      {bad ? "✕ " : ""}{o}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           )}
         </div>
       ))}

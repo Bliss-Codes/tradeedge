@@ -48,11 +48,13 @@ import { GRADES, EXIT_REASONS, SESSIONS, outcomeOf, Trade } from "@/lib/types";
 import { PsychologyPanel } from "@/components/analytics/PsychologyPanel";
 import { BreachPanel } from "@/components/analytics/BreachPanel";
 import { RunsPanel } from "@/components/analytics/RunsPanel";
+import { SetupQualityPanel } from "@/components/analytics/SetupQualityPanel";
 import { availableBreakdownFields, fieldValueByName, strategyMap } from "@/lib/fields";
 
 const TABS = [
   "Overview",
   "Breakdowns",
+  "Setup quality",
   "Timing",
   "Exits",
   "Psychology",
@@ -72,7 +74,7 @@ const TABS = [
 const SECTIONS: Record<string, string[]> = {
   Overview: ["Overview"],
   Breakdown: ["Breakdowns", "Pairs", "Sessions", "Strategies", "Accounts", "Tags", "Timing"],
-  Execution: ["Exits", "Execution", "Grades"],
+  Execution: ["Setup quality", "Exits", "Execution", "Grades"],
   Risk: ["Risk spirals"],
   Behavior: ["Violations", "Psychology", "Breaches"],
 };
@@ -1242,6 +1244,8 @@ export default function AnalyticsPage() {
       {tab === "Psychology" && <PsychologyPanel trades={trades} currency={currency} />}
 
       {tab === "Breaches" && <BreachPanel />}
+
+      {tab === "Setup quality" && <SetupQualityPanel trades={trades} strategies={strategies} />}
 
       {tab === "Pairs" && (
         <Card>

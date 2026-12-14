@@ -21,7 +21,8 @@ import {
 import { useApp, useAllTags, uid } from "@/stores/useApp";
 import { Button, Field, Input, Modal, NumberInput, Select, TagChip, Textarea, OptionCards } from "@/components/ui/primitives";
 import { ImageUploader } from "@/components/trades/Images";
-import { plannedRR, fmtMoney, fmtR } from "@/lib/metrics";
+import { plannedRR, fmtMoney, fmtR, dedupeBySetup, signColor } from "@/lib/metrics";
+import { fieldIndex, impliedDirection, invalidSetupFields, setupQuality } from "@/lib/quality";
 import { computePosition } from "@/lib/position";
 import { computeChallengeState } from "@/lib/challenge";
 
@@ -274,6 +275,17 @@ export function TradeModal({
     challenge && t.riskAmount !== undefined && challenge.suggestedRiskAmount > 0 && t.riskAmount > challenge.suggestedRiskAmount + 0.01;
   const strategyFields = selectedStrategy?.fields ?? [];
 
+  // A setup field answered "No clear …" means there is no setup. Say so at entry,
+  // with what such trades have done for you so far.
+  const invalidNow = useMemo(() => invalidSetupFields(t, fieldIndex(strategies)), [t, strategies]);
+  const hasInvalid = invalidNow.length > 0;
+  const invalidHistory = useMemo(
+    () => (hasInvalid ? setupQuality(dedupeBySetup(allTrades.filter((x) => x.type === "live" && x.id !== t.id)), strategies) : null),
+    [hasInvalid, allTrades, strategies, t.id]
+  );
+  const implied = impliedDirection(t);
+  const directionOff = implied !== undefined && implied !== t.direction;
+
   // Pair picker: your most-used pairs first (one-tap), then common ones; type anything too.
   const { quickPairs, pairOptions } = useMemo(() => {
     const counts = new Map<string, number>();
@@ -348,6 +360,8 @@ export function TradeModal({
     setSaving(true);
     try {
       const final: Trade = { ...t, pair: t.pair.trim().toUpperCase(), needsReview: undefined };
+      // Taking a trade your own fields call "no setup" is off-plan by definition.
+      if (!existing && final.type === "live" && invalidNow.length > 0) final.followedPlan = false;
 
       if (existing) {
         updateTrade(final);
@@ -657,6 +671,24 @@ export function TradeModal({
             </div>
           )}
 
+          {hasInvalid && !isBacktest && (
+            <div className="rounded-xl border border-neg/40 bg-neg/[0.06] p-4 text-sm">
+              <div className="text-xs font-semibold uppercase tracking-wider text-neg">No valid setup</div>
+              <p className="mt-1.5 text-sub">
+                {invalidNow.map((b) => `${b.field}: “${b.value}”`).join(" · ")}. If a field can&apos;t get a real answer, this isn&apos;t your setup.
+              </p>
+              {invalidHistory && invalidHistory.invalid.total >= 3 && (
+                <p className="mt-1.5 text-sub">
+                  Your trades like this so far: {invalidHistory.invalid.total} trades, {invalidHistory.invalid.wins} won,{" "}
+                  <span className={`font-mono font-semibold ${signColor(invalidHistory.invalid.netRR)}`}>{fmtR(invalidHistory.invalid.netRR)}</span>. Valid setups:{" "}
+                  {invalidHistory.valid.total} trades,{" "}
+                  <span className={`font-mono font-semibold ${signColor(invalidHistory.valid.netRR)}`}>{fmtR(invalidHistory.valid.netRR)}</span>.
+                </p>
+              )}
+              {!existing && t.type === "live" && <p className="mt-1.5 text-[11px] text-mute">Taken anyway, it&apos;s saved as off-plan.</p>}
+            </div>
+          )}
+
           {/* Strategy checklist — ticked at the moment of entry (live only). */}
           {!isBacktest && selectedStrategy && selectedStrategy.checklist.length > 0 && (
             <div className="rounded-xl border border-edge bg-surface/40 p-4">
@@ -740,7 +772,7 @@ export function TradeModal({
             <Field label="Lot size"><NumberInput value={t.lotSize} onChange={(v) => set("lotSize", v)} /></Field>
           </div>
 
-          {(planned !== undefined || sizing || t.riskAmount || overChallengeCap || challengeStandDown) && (
+          {(planned !== undefined || sizing || t.riskAmount || overChallengeCap || challengeStandDown || directionOff) && (
             <div className="space-y-1.5 rounded-xl border border-edge bg-surface/40 px-4 py-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
                 {planned !== undefined && (
@@ -767,13 +799,16 @@ export function TradeModal({
                     Use {sizing.lots.toFixed(2)} lots
                   </button>
                 )}
-                {t.entry != null && t.stopLoss != null && t.entry !== t.stopLoss && (t.stopLoss > t.entry ? "short" : "long") !== t.direction && (
+                {directionOff && implied && (
                   <button
                     type="button"
-                    onClick={() => setPrice("direction", t.stopLoss! > t.entry! ? "short" : "long")}
+                    onClick={() => setPrice("direction", implied)}
                     className="rounded-lg border border-warn/40 bg-warn/10 px-2 py-0.5 text-warn transition-colors hover:bg-warn/20"
                   >
-                    Stop is {t.stopLoss > t.entry ? "above" : "below"} entry — looks like a {t.stopLoss > t.entry ? "Short" : "Long"}. Switch?
+                    {t.stopLoss != null && t.stopLoss !== t.entry
+                      ? `Stop is ${t.stopLoss > t.entry! ? "above" : "below"} entry`
+                      : `Target is ${t.takeProfit! > t.entry! ? "above" : "below"} entry`}{" "}
+                    — looks like a {implied === "short" ? "Short" : "Long"}. Switch?
                   </button>
                 )}
               </div>

@@ -12,6 +12,8 @@ import { Mt5StatusPill, timeAgo } from "@/components/accounts/Mt5Status";
 import { useMt5Links, linkState } from "@/lib/useMt5Links";
 import { BreachModal } from "@/components/accounts/BreachModal";
 import { breachSummary, isPropAccount } from "@/lib/breach";
+import { PayoutModal } from "@/components/accounts/PayoutModal";
+import { payoutTotal, propBusiness } from "@/lib/propBusiness";
 
 function AccountModal({ open, onClose, existing }: { open: boolean; onClose: () => void; existing?: Account | null }) {
   const addAccount = useApp((s) => s.addAccount);
@@ -40,6 +42,7 @@ function AccountModal({ open, onClose, existing }: { open: boolean; onClose: () 
         <Field label="Prop firm"><Input value={a.propFirm ?? ""} onChange={(e) => setA({ ...a, propFirm: e.target.value || undefined })} placeholder="Optional" /></Field>
         <Field label="Starting balance"><NumberInput value={a.balance || undefined} onChange={(v) => setA({ ...a, balance: v ?? 0 })} placeholder="e.g. 100000" /></Field>
         <Field label="Currency"><Input value={a.currency} onChange={(e) => setA({ ...a, currency: e.target.value.toUpperCase() })} placeholder="USD" /></Field>
+        <Field label="Challenge fee (optional)"><NumberInput value={a.challengeFee} onChange={(v) => setA({ ...a, challengeFee: v })} placeholder="What you paid for it" /></Field>
         <div className="rounded-xl border border-edge bg-surface/40 p-3">
           <div className="mb-2 text-xs font-medium uppercase tracking-wider text-mute">Prop-firm risk limits (optional)</div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -133,7 +136,9 @@ export default function AccountsPage() {
   const [confirming, setConfirming] = useState<Account | null>(null);
   const [showArchived, setShowArchived] = useState(true);
   const [breaching, setBreaching] = useState<Account | null>(null);
+  const [paying, setPaying] = useState<Account | null>(null);
   const breaches = useMemo(() => breachSummary(accounts, trades), [accounts, trades]);
+  const biz = useMemo(() => propBusiness(accounts), [accounts]);
 
   const active = accounts.filter((a) => !a.archived);
   const archived = accounts.filter((a) => a.archived);
@@ -165,6 +170,13 @@ export default function AccountsPage() {
             )}
             {Array.from(new Set([a.broker, a.propFirm].filter(Boolean))).join(" · ")}
           </div>
+          {(a.challengeFee != null || (a.payouts ?? []).length > 0) && (
+            <button type="button" onClick={() => setPaying(a)} className="mt-0.5 text-[11px] text-mute hover:text-sub">
+              {a.challengeFee != null && <>Fee {fmtMoney(a.challengeFee, a.currency)}</>}
+              {a.challengeFee != null && (a.payouts ?? []).length > 0 && " · "}
+              {(a.payouts ?? []).length > 0 && <span className="text-pos">Paid out {fmtMoney(payoutTotal(a), a.currency)}</span>}
+            </button>
+          )}
         </td>
         <td className="pr-3"><span className="rounded-md bg-surface px-2 py-0.5 text-xs text-sub">{isMt5 ? "MT5" : "Manual"}</span></td>
         <td className="pr-3">{link ? <Mt5StatusPill state={state} /> : a.lastImport ? <span className="text-xs text-sub" title={`${a.lastImport.positions} positions imported`}>Imported {timeAgo(a.lastImport.at)}</span> : <span className="text-xs text-mute">—</span>}</td>
@@ -181,6 +193,7 @@ export default function AccountsPage() {
               { label: "Import MT5 report", onClick: () => setDrawer({ open: true, accountId: a.id, view: "file" }) },
               { label: link ? (state === "online" ? "EA sync details" : "Reconnect EA sync") : "Set up EA sync", onClick: () => setDrawer({ open: true, accountId: a.id, view: "mt5" }) },
               { label: "Edit", onClick: () => setEditing(a) },
+              ...(isPropAccount(a) || a.challengeFee != null || (a.payouts ?? []).length ? [{ label: "Fees & payouts…", onClick: () => setPaying(a) }] : []),
               ...(a.breach
                 ? [
                     { label: "Breach details…", onClick: () => setBreaching(a) },
@@ -228,6 +241,23 @@ export default function AccountsPage() {
         }
       />
 
+      {biz.accounts > 0 && (
+        <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+          <div className="text-sm text-sub">Prop firms, real money:</div>
+          <div className="text-sm text-mute">Fees paid <span className="font-mono text-ink">{fmtMoney(biz.fees, biz.currency)}</span></div>
+          <div className="text-sm text-mute">Payouts <span className="font-mono text-pos">{fmtMoney(biz.payouts, biz.currency)}</span>{biz.payoutCount ? ` (${biz.payoutCount})` : ""}</div>
+          <div className="text-sm text-mute">
+            Net <span className={`font-mono font-semibold ${signColor(biz.net)}`}>{fmtMoney(biz.net, biz.currency)}</span>
+            {biz.mixedCurrency && <span className="text-[11px]"> (mixed currencies)</span>}
+          </div>
+          {biz.withFee < biz.accounts && (
+            <div className="text-[11px] text-mute sm:ml-auto">
+              Fee missing on {biz.accounts - biz.withFee} of {biz.accounts} prop accounts: ⋮ → Fees &amp; payouts
+            </div>
+          )}
+        </Card>
+      )}
+
       {breaches.breached > 0 && (
         <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
           <div className="text-sm">
@@ -274,6 +304,7 @@ export default function AccountsPage() {
       {createOpen && <AccountModal open onClose={() => setCreateOpen(false)} />}
       {editing && <AccountModal open onClose={() => setEditing(null)} existing={editing} />}
       {breaching && <BreachModal key={breaching.id} account={breaching} onClose={() => setBreaching(null)} />}
+      {paying && <PayoutModal key={paying.id} account={paying} onClose={() => setPaying(null)} />}
       {confirming && (
         <Modal open onClose={() => setConfirming(null)} title="Delete account permanently">
           <p className="text-sm text-sub">

@@ -1,5 +1,6 @@
-import { Account, Trade, hasR } from "@/lib/types";
+import { Account, Strategy, Trade, hasR } from "@/lib/types";
 import { executionFindings, planCheck, plannedRR } from "@/lib/metrics";
+import { directionProblem, fieldIndex, heldOverWeekend, invalidSetupFields } from "@/lib/quality";
 
 /**
  * Trade-by-trade audit: every problem a reviewer (you, a mentor or an AI)
@@ -7,8 +8,10 @@ import { executionFindings, planCheck, plannedRR } from "@/lib/metrics";
  * downloadable AI audit pack so both say the same thing.
  *
  * Severity:
- *  - high:   costs money or breaks a rule (off-plan, no stop, oversized, revenge re-entry, ran past the stop)
- *  - medium: behaviour worth questioning (overtrading day, cut a winner early, stopped then hit target, unreviewed import)
+ *  - high:   costs money or breaks a rule (invalid setup, off-plan, no stop, oversized, revenge re-entry,
+ *            ran past the stop, prop trade held over the weekend)
+ *  - medium: behaviour worth questioning (overtrading day, cut a winner early, stopped then hit target,
+ *            unreviewed import, long/short that contradicts the prices)
  *  - low:    missing data that weakens the analysis (no exit reason, grade, strategy, peak R)
  */
 
@@ -41,6 +44,9 @@ const OVERTRADE_MIN = 3;
 const OVERTRADE_X = 2;
 
 const LABELS: Record<string, string> = {
+  invalid_setup: "No valid setup (a field said so)",
+  held_weekend: "Prop trade held over the weekend",
+  wrong_direction: "Long/short contradicts the prices",
   off_plan: "Broke the plan",
   no_stop: "No stop loss (R unknown)",
   oversized: "Risk well above usual",
@@ -72,7 +78,8 @@ function riskOf(t: Trade, accounts: Account[]): number | undefined {
   return undefined;
 }
 
-export function auditTrades(trades: Trade[], accounts: Account[]): AuditResult {
+export function auditTrades(trades: Trade[], accounts: Account[], strategies: Strategy[] = []): AuditResult {
+  const fields = fieldIndex(strategies);
   const flags = new Map<string, AuditFlag[]>();
   const add = (t: Trade, severity: AuditSeverity, code: string, text: string) => {
     const list = flags.get(t.id) ?? [];
@@ -100,6 +107,12 @@ export function auditTrades(trades: Trade[], accounts: Account[]): AuditResult {
     for (const t of sorted) dayCounts.set(t.date.slice(0, 10), (dayCounts.get(t.date.slice(0, 10)) ?? 0) + 1);
 
     sorted.forEach((t, i) => {
+      const bad = invalidSetupFields(t, fields);
+      if (bad.length) add(t, "high", "invalid_setup", `Taken with no valid setup: ${bad.map((b) => `${b.field} "${b.value}"`).join(", ")}`);
+      if (heldOverWeekend(t, accounts.find((a) => a.id === accountId))) add(t, "high", "held_weekend", "Held over the weekend on a prop account");
+      const dir = directionProblem(t);
+      if (dir) add(t, "medium", "wrong_direction", dir);
+
       const plan = planCheck(t);
       if (plan.status === "broken") add(t, "high", "off_plan", `Broke the plan: ${plan.reasons.join(", ")}`);
       if (t.rrUnknown) add(t, "high", "no_stop", "No stop loss recorded, so R is unknown and it's left out of R stats");

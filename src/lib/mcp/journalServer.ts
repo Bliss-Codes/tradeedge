@@ -7,6 +7,8 @@ import {
   quadrantOf, setupCounts, statsByGroup, statsByHour, winLossSummary, planCheck, type Stats,
 } from "@/lib/metrics";
 import { auditTrades } from "@/lib/audit";
+import { fieldIndex, invalidSetupFields, setupQuality } from "@/lib/quality";
+import { propBusiness, payoutTotal } from "@/lib/propBusiness";
 import { breachSummary } from "@/lib/breach";
 import { runAfterStop, runAfterTarget, runBeforeStop } from "@/lib/runs";
 import { buildInsights } from "@/lib/insights";
@@ -21,7 +23,9 @@ const INSTRUCTIONS = `Read-only access to a trader's journal (TradeEdge).
 - Counting: by default every statistic counts IDEAS, not executions. The same setup taken on several accounts is ONE trade (one loss copied to 3 accounts is one loss). Pass count_by="execution" to count every fill. Money (pnl) is always the real total across accounts.
 - R is the realized R multiple (negative = loss). Trades with rrUnknown=true have no stop loss and are excluded from R statistics.
 - Start with get_journal_summary, then use get_performance, breakdown, list_trades and get_trade to dig in.
-- To audit or review trades: audit_trades flags every problem trade by trade (off-plan, no stop, oversized risk, revenge re-entries, overtrading, cut winners, missing data). get_trade_runs shows how far losers ran before the stop and winners after the target. get_breaches explains failed prop accounts.
+- To audit or review trades: audit_trades flags every problem trade by trade (invalid setup, off-plan, no stop, oversized risk, revenge re-entries, overtrading, cut winners, long/short that contradicts the prices, prop trades held over the weekend, missing data).
+- invalidSetup on a trade lists the trader's own setup fields answered with a "no setup" option (e.g. "No Clear POI"): known before entry. get_setup_quality compares valid and invalid setups and what skipping the invalid ones would have done.
+- list_accounts includes challenge fees and payouts; propBusiness there is real money in (payouts) against money out (fees). get_trade_runs shows how far losers ran before the stop and winners after the target. get_breaches explains failed prop accounts.
 - Each trade carries plan.status (followed / broken / unknown = imported, not reviewed yet) and plan.reasons; that is the journal's single definition of following the plan.
 - ranBeforeStopR / ranAfterExitR are measured in R from entry and only exist where the trader logged them.
 - Descriptive history only: findings describe past results, they are not predictions or financial advice. Small samples (under ~20 trades) deserve caution.`;
@@ -41,7 +45,7 @@ const filterShape = {
 type Filters = { [K in keyof typeof filterShape]?: z.infer<(typeof filterShape)[K]> };
 
 export function createJournalServer(load: () => Promise<JournalData>): McpServer {
-  const server = new McpServer({ name: "tradeedge-journal", version: "1.1.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "tradeedge-journal", version: "1.2.0" }, { instructions: INSTRUCTIONS });
 
   // Load once per request; sanitise money if the owner chose R-only access.
   let cache: Promise<JournalData> | null = null;
@@ -85,12 +89,17 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
     currentStreak: s.currentStreak, ...(hide ? {} : { netPnl: r2(s.netPnl) }),
   });
 
-  const tradeRow = (d: JournalData, t: Trade, sizes: Map<string, number>, full = false) => ({
+  const tradeRow = (d: JournalData, t: Trade, sizes: Map<string, number>, full = false) => {
+    const idx = fieldIndex(d.strategies);
+    const bad = invalidSetupFields(t, idx);
+    const setupFields = Object.fromEntries(Object.entries(t.fieldValues ?? {}).map(([id, v]) => [idx.get(id)?.name ?? id, v]));
+    return {
     id: t.id, date: t.date, account: accountName(d, t.accountId), pair: t.pair, direction: t.direction, session: t.session,
     outcome: outcomeOf(t), rMultiple: t.rrUnknown ? null : r2(t.rr), ...(d.hideMoney ? {} : { pnl: r2(t.pnl) }),
     plan: planCheck(t), exitReason: t.exitReason, needsReview: t.needsReview || undefined,
     ranBeforeStopR: t.maxFavorableR, ranAfterExitR: t.maxAfterExitR,
     strategy: strategyName(d, t.strategyId), grade: t.grade, tradeType: quadrantOf(t),
+    setupFields: Object.keys(setupFields).length ? setupFields : undefined, invalidSetup: bad.length ? bad : undefined,
     followedPlan: t.followedPlan, emotionBefore: t.emotionBefore, emotionAfter: t.emotionAfter,
     violations: t.violations, tags: t.tags, accountsSharingThisIdea: sizes.get(t.id) ?? 1,
     notes: full ? t.notes : t.notes?.slice(0, 300),
@@ -99,7 +108,8 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
       fieldValues: t.fieldValues, checklistDone: t.checklistDone,
       ...(d.hideMoney ? {} : { riskAmount: t.riskAmount, lotSize: t.lotSize }),
     } : {}),
-  });
+    };
+  };
 
   const ro = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
@@ -256,8 +266,9 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
     return text({
       accounts: d.accounts.map((a) => {
         const own = live.filter((t) => t.accountId === a.id);
-        return { name: a.name, type: a.type, broker: a.broker, propFirm: a.propFirm, currency: a.currency, archived: !!a.archived, breach: a.breach, ...(d.hideMoney ? {} : { startingBalance: a.balance, dailyLossLimit: a.dailyLossLimit, maxDrawdownLimit: a.maxDrawdownLimit }), ...statRow(computeStats(own), d.hideMoney) };
+        return { name: a.name, type: a.type, broker: a.broker, propFirm: a.propFirm, currency: a.currency, archived: !!a.archived, breach: a.breach, ...(d.hideMoney ? {} : { startingBalance: a.balance, dailyLossLimit: a.dailyLossLimit, maxDrawdownLimit: a.maxDrawdownLimit, challengeFee: a.challengeFee, payoutsReceived: (a.payouts ?? []).length ? r2(payoutTotal(a)) : undefined, payouts: a.payouts }), ...statRow(computeStats(own), d.hideMoney) };
       }),
+      ...(d.hideMoney ? {} : (() => { const b = propBusiness(d.accounts); return { propBusiness: { propAccounts: b.accounts, accountsWithFeeRecorded: b.withFee, feesPaid: r2(b.fees), payoutsReceived: r2(b.payouts), payoutCount: b.payoutCount, net: r2(b.net), currency: b.mixedCurrency ? "mixed" : b.currency } }; })()),
     });
   });
 
@@ -285,13 +296,13 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
 
   server.registerTool("audit_trades", {
     title: "Audit trades",
-    description: "Trade-by-trade audit. Flags each execution with severity and a plain reason: high = broke the plan, no stop loss, risk well above usual, re-entered within an hour of a loss, loss ran past the stop; medium = overtrading day, closed a winner early by hand, stopped out then hit target, unreviewed import; low = missing exit reason, grade, strategy or run data. Also returns flag counts and how complete the journal data is. Counts executions (each account separately).",
+    description: "Trade-by-trade audit. Flags each execution with severity and a plain reason: high = taken with no valid setup (by the trader's own fields), broke the plan, no stop loss, risk well above usual, re-entered within an hour of a loss, loss ran past the stop, prop trade held over the weekend; medium = overtrading day, closed a winner early by hand, stopped out then hit target, unreviewed import, long/short that contradicts the prices; low = missing exit reason, grade, strategy or run data. Also returns flag counts and how complete the journal data is. Counts executions (each account separately).",
     inputSchema: { ...filterShape, min_severity: z.enum(["high", "medium", "low"]).optional().describe("Default medium: hide data-only flags"), limit: z.number().int().min(1).max(100).optional(), offset: z.number().int().min(0).optional() },
     annotations: ro,
   }, async ({ min_severity, limit, offset, ...f }) => {
     const d = await data();
     const list = filtered(d, { ...f, count_by: f.count_by ?? "execution" } as Filters);
-    const audit = auditTrades(list, d.accounts);
+    const audit = auditTrades(list, d.accounts, d.strategies);
     const rank = { high: 0, medium: 1, low: 2 } as const;
     const min = rank[min_severity ?? "medium"];
     const rows = audit.flagged
@@ -306,6 +317,21 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
       dataCompletenessPct: audit.completeness,
       totalFlagged: rows.length, offset: off,
       trades: rows.slice(off, off + lim).map((a) => ({ ...tradeRow(d, a.trade, sizes), flags: a.flags })),
+    });
+  });
+
+  server.registerTool("get_setup_quality", {
+    title: "Valid vs invalid setups",
+    description: "Splits trades by the trader's own setup fields: invalid = at least one field answered with a 'no setup' option (e.g. 'No Clear Entry Model'), valid = fields filled with none of those, unjudged = no setup fields. Returns stats for each, results per invalid answer, and the running R as traded vs with the invalid setups skipped. The split is known before entry, so the what-if has no hindsight.",
+    inputSchema: filterShape, annotations: ro,
+  }, async (f) => {
+    const d = await data();
+    const q = setupQuality(filtered(d, f), d.strategies);
+    const last = q.curve[q.curve.length - 1];
+    return text({
+      valid: statRow(q.valid, d.hideMoney), invalid: statRow(q.invalid, d.hideMoney), unjudgedTrades: q.unjudged,
+      byInvalidAnswer: q.byOption.map((o) => ({ field: o.field, value: o.value, ...statRow(o.stats, d.hideMoney) })),
+      netRAsTraded: last ? last.actual : 0, netRSkippingInvalid: last ? last.validOnly : 0,
     });
   });
 
@@ -351,6 +377,6 @@ export function createJournalServer(load: () => Promise<JournalData>): McpServer
   prompt("pre_session_check", "Pre-session check", "A short checklist before trading.",
     "Look at my recent journal: current streak, last 5 trades, my most common mistake, and my strongest session. Give me a 5-line pre-session briefing and the single rule I should protect today.");
   prompt("audit_my_trades", "Audit my trades", "A strict trade-by-trade audit.",
-    "Act as a strict trading coach auditing my journal. Use audit_trades (min_severity medium) for my last 30 days, then get_trade on the worst 5 flagged trades to read my thesis and notes. Also check get_trade_runs and get_breaches. Tell me: the rules I break most and what each costs in R, patterns across the flagged trades (time of day, after losses, pair, emotion), which journal data I keep skipping, and three specific rules to fix next week. Quote my own notes where they show the problem. Flag small samples.");
+    "Act as a strict trading coach auditing my journal. Use audit_trades (min_severity medium) for my last 30 days, then get_trade on the worst 5 flagged trades to read my thesis and notes. Also check get_setup_quality, get_trade_runs and get_breaches. Tell me: the rules I break most and what each costs in R, patterns across the flagged trades (time of day, after losses, pair, emotion), which journal data I keep skipping, and three specific rules to fix next week. Quote my own notes where they show the problem. Flag small samples.");
   return server;
 }

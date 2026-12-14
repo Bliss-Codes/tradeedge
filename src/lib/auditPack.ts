@@ -3,6 +3,8 @@ import { outcomeOf } from "@/lib/types";
 import { computeStats, dedupeBySetup, planCheck } from "@/lib/metrics";
 import { buildInsights } from "@/lib/insights";
 import { auditTrades } from "@/lib/audit";
+import { fieldIndex, invalidSetupFields, setupQuality } from "@/lib/quality";
+import { propBusiness } from "@/lib/propBusiness";
 import { breachSummary } from "@/lib/breach";
 import { runAfterStop, runAfterTarget, runBeforeStop } from "@/lib/runs";
 
@@ -51,6 +53,7 @@ export function buildAuditPack({ trades, accounts, strategies, reviews, hideMone
   line("- **R** = result as a multiple of the risk taken (−1R = a full stop-out). Trades with no stop loss have unknown R and are left out of R statistics.");
   line("- **Trade ideas vs executions**: the same setup taken on several accounts is one idea. Headline stats count ideas; the audit and the trade table list every execution.");
   line("- **Plan**: `followed`, `broken` (with reasons), or `unknown` (imported, not reviewed yet). This is the journal's single definition of following the plan.");
+  line("- **Invalid setup** = the trader answered one of their own setup fields with an option that means there is no setup (e.g. \"No Clear POI\"). This is known before entry, so comparing valid and invalid setups involves no hindsight.");
   line("- **ranBeforeStopR** = how far a trade went in the trader's favour before it closed. **ranAfterExitR** = the furthest price went after they were out, in R from entry. Only present where the trader logged them.");
   line();
 
@@ -69,7 +72,19 @@ export function buildAuditPack({ trades, accounts, strategies, reviews, hideMone
     line();
   }
 
-  const audit = auditTrades(live, accounts);
+  const quality = setupQuality(ideas, strategies);
+  if (quality.invalid.total) {
+    const last = quality.curve[quality.curve.length - 1];
+    line("## Valid vs invalid setups (trade ideas)");
+    line();
+    line(`- Valid setups: ${quality.valid.total} trades, win rate ${pct(quality.valid.winRate)}, net ${r2(quality.valid.netRR)}R, expectancy ${r2(quality.valid.avgRR)}R`);
+    line(`- Invalid setups: ${quality.invalid.total} trades, ${quality.invalid.wins} wins, net ${r2(quality.invalid.netRR)}R, expectancy ${r2(quality.invalid.avgRR)}R`);
+    if (last) line(`- Net R as traded ${r2(last.actual)}R; skipping the invalid setups ${r2(last.validOnly)}R`);
+    for (const o of quality.byOption) line(`- ${o.field} "${o.value}": ${o.stats.total} trades, ${o.stats.wins} wins, net ${r2(o.stats.netRR)}R`);
+    line();
+  }
+
+  const audit = auditTrades(live, accounts, strategies);
   line("## Audit");
   line();
   line(`${audit.trades} executions audited, ${audit.cleanTrades} with no behaviour flags.`);
@@ -115,6 +130,14 @@ export function buildAuditPack({ trades, accounts, strategies, reviews, hideMone
     line();
   }
 
+  const biz = propBusiness(accounts);
+  if (!hideMoney && (biz.withFee || biz.payoutCount)) {
+    line("## Prop firms: money in and out");
+    line();
+    line(`Challenge fees paid ${r2(biz.fees)}, payouts received ${r2(biz.payouts)} (${biz.payoutCount} payouts), net ${r2(biz.net)} ${biz.mixedCurrency ? "(mixed currencies)" : biz.currency}. Fees recorded on ${biz.withFee} of ${biz.accounts} prop accounts.`);
+    line();
+  }
+
   if (strategies.length) {
     line("## Strategies");
     line();
@@ -141,14 +164,16 @@ export function buildAuditPack({ trades, accounts, strategies, reviews, hideMone
   line("## Every live execution (CSV)");
   line();
   line("```csv");
-  const cols = ["id", "date", "account", "pair", "direction", "session", "strategy", "grade", "outcome", "r", ...(hideMoney ? [] : ["pnl", "riskAmount"]), "exitReason", "plan", "planReasons", "emotionBefore", "violations", "tags", "ranBeforeStopR", "ranAfterExitR", "thesis", "notes"];
+  const cols = ["id", "date", "account", "pair", "direction", "session", "strategy", "grade", "outcome", "r", ...(hideMoney ? [] : ["pnl", "riskAmount"]), "exitReason", "plan", "planReasons", "invalidSetup", "emotionBefore", "violations", "tags", "ranBeforeStopR", "ranAfterExitR", "thesis", "notes"];
   line(cols.join(","));
+  const idx = fieldIndex(strategies);
   for (const t of live) {
     const p = planCheck(t);
+    const bad = invalidSetupFields(t, idx).map((b) => `${b.field}: ${b.value}`).join("; ");
     const row: unknown[] = [
       t.id, t.date.slice(0, 16), accountName(t.accountId), t.pair, t.direction, t.session, strategyName(t.strategyId), t.grade ?? "", outcomeOf(t), t.rrUnknown ? "" : r2(t.rr),
       ...(hideMoney ? [] : [r2(t.pnl), r2(t.riskAmount)]),
-      t.exitReason ?? "", p.status, p.reasons.join("; "), t.emotionBefore ?? "", t.violations.join("; "), t.tags.join("; "),
+      t.exitReason ?? "", p.status, p.reasons.join("; "), bad, t.emotionBefore ?? "", t.violations.join("; "), t.tags.join("; "),
       r2(t.maxFavorableR), r2(t.maxAfterExitR), clip(t.thesis, 300), clip(t.notes, 300),
     ];
     line(row.map(csvCell).join(","));
