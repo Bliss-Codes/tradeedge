@@ -155,7 +155,7 @@ function Wordmark({ light }: { light?: boolean }) {
   return (
     <div className="flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/web-app-manifest-192x192.png" alt="" className="h-9 w-9 rounded-xl" />
+      <img src="/logo.svg" alt="" className="h-9 w-9" />
       <span className={`text-[17px] font-semibold tracking-tight ${light ? "text-[#f2f7f0]" : "text-ink"}`}>TradeEdge</span>
     </div>
   );

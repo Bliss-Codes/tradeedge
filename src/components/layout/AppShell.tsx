@@ -65,7 +65,7 @@ function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collap
       <div className={`flex h-[72px] shrink-0 items-center ${collapsed ? "justify-center" : "justify-between pl-4 pr-3"}`}>
         <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5" aria-label="TradeEdge home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" className="h-10 w-10 rounded-xl object-cover" />
+          <img src="/logo.svg" alt="" className="h-10 w-10" />
           {!collapsed && (
             <span className="leading-tight">
               <span className="block text-[16px] font-semibold tracking-tight text-ink">TradeEdge</span>
@@ -330,7 +330,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg" aria-busy="true" aria-label="Opening TradeEdge">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/web-app-manifest-192x192.png" alt="" className="loading-dot h-12 w-12 rounded-[20px]" />
+        <img src="/logo.svg" alt="" className="loading-dot h-12 w-12" />
       </div>
     );
   }
