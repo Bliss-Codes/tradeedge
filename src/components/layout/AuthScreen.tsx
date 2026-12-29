@@ -107,7 +107,7 @@ function SubmitButton({ busy, children, busyLabel }: { busy: boolean; children: 
       type="submit"
       disabled={busy}
       aria-busy={busy || undefined}
-      className="auth-submit flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-accent text-[15px] font-semibold text-onaccent disabled:opacity-80"
+      className="auth-submit flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-fill text-[15px] font-semibold text-onaccent disabled:opacity-80"
     >
       {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
       {busy ? busyLabel : children}
@@ -155,7 +155,7 @@ function Wordmark({ light }: { light?: boolean }) {
   return (
     <div className="flex items-center gap-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/web-app-manifest-192x192.png" alt="" className="h-9 w-9 rounded-[10px]" />
+      <img src="/web-app-manifest-192x192.png" alt="" className="h-9 w-9 rounded-xl" />
       <span className={`text-[17px] font-semibold tracking-tight ${light ? "text-[#f2f7f0]" : "text-ink"}`}>TradeEdge</span>
     </div>
   );

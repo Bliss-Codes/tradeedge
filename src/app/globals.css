@@ -9,75 +9,78 @@
  *   surface main surface / inputs   card    card surface
  *   raised  elevated surface        hover   hover surface
  *   edge    borders                 ink/sub/mute/faint  text ramp
- * Lime (accent) is reserved for primary actions, active navigation and key
- * selections. pos / neg / warn / info carry meaning only.
+ * The palette follows MTC Terminal, so the two apps read as one.
+ *   accent  mint, for links, icons and what is selected
+ *   fill    deep green, behind the white text of main buttons
+ * pos / neg / warn / info carry meaning only.
  * ────────────────────────────────────────────────────────────────────────── */
 :root {
-  --bg: 10 12 15;
-  --side: 13 16 20;
-  --surface: 17 21 26;
-  --card: 21 26 32;
-  --raised: 26 32 39;
-  --hover: 32 39 48;
-  --edge: 38 45 53;
-  --ink: 241 244 242;
-  --sub: 162 170 167;
-  --mute: 136 147 142;
-  --faint: 100 110 105;
-  --accent: 163 230 53;
-  --accent2: 120 184 42;
-  --on-accent: 10 12 15;
-  --pos: 34 197 94;
-  --neg: 244 104 100;
-  --warn: 245 165 36;
-  --info: 96 165 250;
-  --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+  --bg: 14 18 16;
+  --side: 24 28 26;
+  --surface: 30 36 33;
+  --card: 23 28 25;
+  --raised: 40 44 42;
+  --hover: 36 42 39;
+  --edge: 41 48 44;
+  --ink: 232 237 234;
+  --sub: 163 173 168;
+  --mute: 145 156 150;
+  --faint: 112 124 117;
+  --accent: 120 211 163;
+  --accent2: 52 148 100;
+  --fill: 38 122 80;
+  --on-accent: 255 255 255;
+  --pos: 82 205 143;
+  --neg: 244 131 125;
+  --warn: 230 187 110;
+  --info: 134 180 255;
+  --hero-from: 23 32 27;
+  --hero-to: 27 48 36;
+  --shadow-pop: 0 32px 80px -24px rgba(0, 0, 0, 0.75);
   --shadow-card: none;
   color-scheme: dark;
 }
 
-:root[data-theme="light"], :root[data-theme="light"] .theme-page {
-  --bg: 236 243 231;
-  --side: 255 255 255;
-  --surface: 244 249 240;
+:root[data-theme="light"] {
+  --bg: 238 244 240;
+  --side: 16 42 29;
+  --surface: 246 250 247;
   --card: 255 255 255;
   --raised: 255 255 255;
-  --hover: 230 240 223;
-  --edge: 210 222 204;
-  --ink: 15 26 19;
-  --sub: 70 84 75;
-  --mute: 97 111 102;
-  --faint: 138 150 141;
-  --accent: 60 118 16;
-  --accent2: 47 95 13;
+  --hover: 229 240 233;
+  --edge: 214 226 218;
+  --ink: 23 32 27;
+  --sub: 75 88 80;
+  --mute: 92 105 97;
+  --faint: 136 149 141;
+  --accent: 36 104 70;
+  --accent2: 87 201 143;
+  --fill: 40 110 74;
   --on-accent: 255 255 255;
-  --pos: 12 114 53;
-  --neg: 188 38 38;
-  --warn: 146 80 2;
-  --info: 29 88 214;
-  --shadow-pop: 0 24px 56px -18px rgba(15, 26, 19, 0.32);
-  --shadow-card: 0 1px 2px rgba(15, 26, 19, 0.05), 0 6px 16px -10px rgba(15, 26, 19, 0.10);
+  --pos: 14 112 64;
+  --neg: 184 50 45;
+  --warn: 134 84 14;
+  --info: 29 95 200;
+  --hero-from: 255 255 255;
+  --hero-to: 206 233 217;
+  --shadow-pop: 0 32px 80px -24px rgba(16, 42, 29, 0.36);
+  --shadow-card: 0 1px 2px rgba(16, 42, 29, 0.04), 0 12px 30px -18px rgba(16, 42, 29, 0.16);
   color-scheme: light;
 }
 
-/* Light theme: the navigation is a deep green pane, the same green as the
-   sign-in page. It only swaps the colour tokens, so everything inside follows. */
+/* Light theme: the navigation stays a deep green pane, so it never blends into
+   the page. It only swaps the colour tokens, and everything inside follows. */
 :root[data-theme="light"] .app-sidebar {
-  --side: 11 46 27;
-  --bg: 8 36 21;
-  --surface: 18 58 36;
-  --card: 18 58 36;
-  --raised: 26 72 46;
-  --hover: 28 74 47;
-  --edge: 34 78 53;
-  --ink: 243 250 240;
-  --sub: 190 211 196;
-  --mute: 158 186 168;
-  --faint: 126 158 138;
-  --accent: 190 242 60;
-  --accent2: 163 230 53;
-  --on-accent: 10 30 16;
-  --info: 147 197 253;
+  --surface: 24 57 40;
+  --card: 24 57 40;
+  --raised: 36 72 53;
+  --hover: 29 63 45;
+  --edge: 40 74 56;
+  --ink: 240 248 243;
+  --sub: 190 210 198;
+  --mute: 156 181 167;
+  --accent: 140 224 180;
+  --fill: 42 128 85;
   color: rgb(var(--ink));
   color-scheme: dark;
 }
@@ -89,7 +92,6 @@
     color: rgb(var(--ink));
     font-size: 14px;
     line-height: 1.5;
-    font-feature-settings: "cv11", "ss01";
   }
   ::selection { background: rgb(var(--accent) / 0.28); }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -123,10 +125,9 @@
 .app-sidebar { background: rgb(var(--side)); transition: width .2s ease; }
 .app-content { transition: padding-left .2s ease; }
 .nav-item { position: relative; }
-.nav-item-active::before {
-  content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 3px;
-  border-radius: 0 3px 3px 0; background: rgb(var(--accent));
-}
+.page-hero { background: linear-gradient(105deg, rgb(var(--hero-from)), rgb(var(--hero-to))); }
+.theme-switch, .tabs { background: rgb(var(--ink) / .055); }
+.theme-switch [aria-pressed="true"] { background: rgb(var(--raised)); color: rgb(var(--accent)); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .app-topbar { background: rgb(var(--bg) / 0.86); backdrop-filter: blur(14px); }
 .mobile-drawer-enter { animation: te-slide-in .18s ease-out; }
 @keyframes te-slide-in { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -156,8 +157,9 @@
 .loading-dot { animation: te-pulse 1.2s ease-in-out infinite; }
 @keyframes te-pulse { 0%,100% { opacity:.35; transform:scale(.85) } 50% { opacity:1; transform:scale(1) } }
 
-/* The chosen tab carries the brand green in the light theme. */
-:root[data-theme="light"] .tab-on { background: rgb(var(--accent)); color: rgb(var(--on-accent)); --tw-ring-color: transparent; }
+/* The chosen tab: a quiet raised pill in the dark, solid green in the light. */
+.tab-on { background: rgb(var(--raised)); color: rgb(var(--ink)); }
+:root[data-theme="light"] .tab-on { background: rgb(var(--fill)); color: rgb(var(--on-accent)); }
 
 /* Motion: pages fade in, dialogs rise. "backwards" so nothing is left behind once it ends. */
 .page-enter { animation: te-fade .24s ease-out backwards; }
@@ -192,8 +194,8 @@ input, select, textarea { transition: border-color .12s ease, box-shadow .12s ea
 .auth-stage {
   color-scheme: dark;
   background:
-    radial-gradient(90% 55% at 100% 108%, #2f5f12 0%, rgba(30, 74, 18, .55) 42%, transparent 72%),
-    linear-gradient(160deg, #0b2a14 0%, #04140f 46%, #03100c 100%);
+    radial-gradient(90% 55% at 100% 108%, #1f6b47 0%, rgba(26, 78, 52, .5) 42%, transparent 72%),
+    linear-gradient(160deg, #14301f 0%, #0c1812 46%, #0a100d 100%);
 }
 .auth-input { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
 .auth-input:focus { outline: none; border-color: rgb(var(--accent)); box-shadow: 0 0 0 4px rgb(var(--accent) / .16); background: rgb(var(--card)); }

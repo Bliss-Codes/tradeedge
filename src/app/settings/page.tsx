@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "@/stores/useApp";
+import { setTheme, THEME_CHOICES, useThemeChoice } from "@/lib/theme";
 import { download, snapshotToJSON, tradesToCSV } from "@/lib/csv";
 import { clearImages } from "@/lib/data/images";
 import { Button, Card, Field, Input, Modal, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
@@ -10,19 +11,10 @@ import { MentorShare } from "@/components/settings/MentorShare";
 import { LoginSettings } from "@/components/settings/LoginSettings";
 import { AiAccess } from "@/components/settings/AiAccess";
 
-function ThemeChoice() {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  useEffect(() => {
-    try { setTheme((localStorage.getItem("theme") as "dark" | "light") || "dark"); } catch { /* storage blocked */ }
-  }, []);
-  const choose = (t: string) => {
-    const next = t === "Light" ? "light" : "dark";
-    setTheme(next);
-    try { localStorage.setItem("theme", next); } catch { /* storage blocked */ }
-    document.documentElement.setAttribute("data-theme", next);
-    document.documentElement.style.colorScheme = next;
-  };
-  return <Tabs tabs={["Dark", "Light"]} active={theme === "light" ? "Light" : "Dark"} onChange={choose} />;
+function ThemeSetting() {
+  const theme = useThemeChoice();
+  const label = THEME_CHOICES.find((t) => t.value === theme)?.label ?? "Dark";
+  return <Tabs tabs={THEME_CHOICES.map((t) => t.label)} active={label} onChange={(l) => setTheme(THEME_CHOICES.find((t) => t.label === l)?.value ?? "dark")} />;
 }
 
 export default function SettingsPage() {
@@ -60,7 +52,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Settings" description="Appearance, integrations and your data." />
+      <PageHeader eyebrow="System" title="Settings" description="Appearance, integrations and your data." />
       <Tabs tabs={["General", "Integrations", "Data"]} active={tab} onChange={setTab} />
       <div className="max-w-3xl space-y-5">
         {tab === "General" && (
@@ -70,12 +62,12 @@ export default function SettingsPage() {
               <Field label="Display name">
                 <Input value={state.profile?.displayName ?? ""} onChange={(e) => state.setProfile({ displayName: e.target.value || undefined })} placeholder="Trader" />
               </Field>
-              <p className="mt-2 text-[12px] text-mute">Shown in the sidebar and in your dashboard greeting. Change your avatar by clicking it in the sidebar.</p>
+              <p className="mt-2 text-[12px] text-mute">Shown in your profile menu and on the dashboard. To change your picture, open the menu at the top right.</p>
             </Card>
             <LoginSettings />
             <Card>
               <SectionTitle>Appearance</SectionTitle>
-              <ThemeChoice />
+              <ThemeSetting />
               <p className="mt-2 text-[12px] text-mute">Both themes are designed, not inverted. The sidebar can be collapsed with the chevron next to the logo; your choice is remembered on this device.</p>
             </Card>
           </>

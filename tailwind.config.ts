@@ -12,6 +12,7 @@ const config: Config = {
         faint: "rgb(var(--faint) / <alpha-value>)",
         info: "rgb(var(--info) / <alpha-value>)",
         accent2: "rgb(var(--accent2) / <alpha-value>)",
+        fill: "rgb(var(--fill) / <alpha-value>)",
         onaccent: "rgb(var(--on-accent) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
         card: "rgb(var(--card) / <alpha-value>)",
@@ -25,8 +26,9 @@ const config: Config = {
         accent: "rgb(var(--accent) / <alpha-value>)",
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "Inter", "system-ui", "sans-serif"],
-        mono: ["var(--font-geist-sans)", "Inter", "system-ui", "sans-serif"],
+        // The same font stack as MTC Terminal. "mono" is the same face with even-width figures.
+        sans: ["-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
+        mono: ["-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
       },
       opacity: { 12: "0.12" },
       borderRadius: { xl2: "1.25rem" },

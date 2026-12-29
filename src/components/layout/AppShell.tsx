@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useState } from "react";
 import { useApp, ALL_INCLUDING_ARCHIVED } from "@/stores/useApp";
-import { Modal } from "@/components/ui/primitives";
+import { Modal, PageHeader } from "@/components/ui/primitives";
 import { fmtTradeR } from "@/lib/metrics";
 import { AuthScreen } from "@/components/layout/AuthScreen";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { ProfileMenu } from "@/components/layout/ProfileMenu";
 
 type NavItem = { href: string; label: string; icon: string };
 const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
@@ -56,115 +57,21 @@ function Icon({ d, size = 17 }: { d: string; size?: number }) {
   );
 }
 
-/** Sidebar footer: avatar, name, email. Click the avatar to change it, the name to rename. */
-function SidebarProfile({ collapsed }: { collapsed: boolean }) {
-  const profile = useApp((s) => s.profile);
-  const setProfile = useApp((s) => s.setProfile);
-  const user = useApp((s) => s.user);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const presetAvatars = Array.from({ length: 20 }, (_, i) => `/avatars/avatar-${i + 1}.jpg`);
-  const name = profile?.displayName?.trim() || user?.email?.split("@")[0] || "Trader";
-
-  // The avatar travels inside the login, which is sent with every request, so it has to stay tiny.
-  const pickAvatar = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      const img = await createImageBitmap(file);
-      const side = Math.min(img.width, img.height);
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 64;
-      canvas.getContext("2d")?.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 64, 64);
-      setProfile({ avatarDataUrl: canvas.toDataURL("image/jpeg", 0.75) });
-    } catch { /* not a picture the browser can read */ }
-  };
-
-  return (
-    <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}>
-      <button
-        onClick={() => setPickerOpen(true)}
-        className="group relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-edge bg-surface"
-        title="Choose avatar or upload a photo"
-        aria-label="Change avatar"
-      >
-        {profile?.avatarDataUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={profile.avatarDataUrl} alt={name} className="h-full w-full object-cover" />
-        ) : (
-          <span className="flex h-full w-full items-center justify-center text-[11px] font-semibold text-mute">{name.slice(0, 2).toUpperCase()}</span>
-        )}
-      </button>
-      {!collapsed && (
-        <div className="min-w-0 flex-1">
-          {editing ? (
-            <input
-              autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={() => { setProfile({ displayName: draft.trim() || undefined }); setEditing(false); }}
-              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-              className="w-full rounded-md border border-edge bg-surface px-1.5 py-0.5 text-[13px] text-ink outline-none"
-              aria-label="Display name"
-            />
-          ) : (
-            <button onClick={() => { setDraft(profile?.displayName ?? ""); setEditing(true); }} className="block max-w-full truncate text-left text-[13px] font-medium text-ink hover:text-accent" title="Rename">
-              {name}
-            </button>
-          )}
-          {user?.email && <div className="truncate text-[11px] text-mute">{user.email}</div>}
-        </div>
-      )}
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickAvatar(e.target.files?.[0]); setPickerOpen(false); }} />
-      {pickerOpen && (
-        <div className="theme-page fixed inset-0 !m-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={() => setPickerOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Choose your avatar" className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-edge bg-card shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-edge px-5 py-4">
-              <div>
-                <div className="text-[15px] font-semibold text-ink">Choose your avatar</div>
-                <div className="mt-0.5 text-[12px] text-mute">Pick an avatar or use your own photo.</div>
-              </div>
-              <button type="button" onClick={() => setPickerOpen(false)} className="rounded-lg px-2 py-1 text-lg leading-none text-mute hover:bg-hover hover:text-ink" aria-label="Close avatar picker">×</button>
-            </div>
-            <div className="grid grid-cols-5 gap-3 p-5">
-              {presetAvatars.map((src) => (
-                <button
-                  key={src}
-                  type="button"
-                  onClick={() => { setProfile({ avatarDataUrl: src }); setPickerOpen(false); }}
-                  className={`aspect-square overflow-hidden rounded-full border-2 bg-bg transition-transform hover:scale-105 ${profile?.avatarDataUrl === src ? "border-accent" : "border-edge"}`}
-                  title="Select avatar"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={src} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center justify-between border-t border-edge px-5 py-3">
-              <span className="text-[12px] text-mute">20 preset avatars</span>
-              <button type="button" onClick={() => fileRef.current?.click()} className="h-8 rounded-[10px] border border-edge bg-surface px-3 text-[12px] font-medium text-ink hover:border-accent hover:text-accent">Upload photo</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** Shared by the desktop sidebar and the mobile drawer. */
 function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void; showCollapse: boolean }) {
   const pathname = usePathname();
-  const cloud = useApp((s) => s.cloud);
-  const user = useApp((s) => s.user);
-  const signOut = useApp((s) => s.signOut);
   return (
     <>
-      <div className={`flex h-14 shrink-0 items-center border-b border-edge ${collapsed ? "justify-center" : "justify-between px-4"}`}>
+      <div className={`flex h-[72px] shrink-0 items-center ${collapsed ? "justify-center" : "justify-between pl-4 pr-3"}`}>
         <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5" aria-label="TradeEdge home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" className="h-8 w-8 rounded-lg object-cover" />
-          {!collapsed && <span className="text-[15px] font-semibold tracking-tight text-ink">TradeEdge</span>}
+          <img src="/logo.png" alt="" className="h-10 w-10 rounded-xl object-cover" />
+          {!collapsed && (
+            <span className="leading-tight">
+              <span className="block text-[16px] font-semibold tracking-tight text-ink">TradeEdge</span>
+              <span className="block text-[12px] font-medium text-accent">Trading journal</span>
+            </span>
+          )}
         </Link>
         {!collapsed && showCollapse && (
           <button onClick={onToggle} className="rounded-md p-1.5 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Collapse sidebar" title="Collapse sidebar">
@@ -173,12 +80,12 @@ function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collap
         )}
       </div>
 
-      <div className={`shrink-0 ${collapsed ? "px-3 pt-3" : "px-3 pt-3"}`}>
+      <div className="shrink-0 px-3 pt-1">
         <Link
           href="/journal?new=1"
           onClick={onNavigate}
           title="New trade"
-          className={`flex h-9 items-center justify-center gap-2 rounded-[10px] bg-accent text-[13px] font-semibold text-onaccent transition-colors hover:bg-accent/90 ${collapsed ? "w-full" : "w-full"}`}
+          className="press flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[13px] font-semibold text-onaccent hover:bg-fill/90"
         >
           <Icon d="M12 5v14 M5 12h14" size={15} />
           {!collapsed && "New trade"}
@@ -189,9 +96,9 @@ function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collap
         {NAV_GROUPS.map((group) => (
           <div key={group.heading}>
             {!collapsed ? (
-              <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-faint">{group.heading}</div>
+              <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-mute">{group.heading}</div>
             ) : (
-              <div className="mx-2 mb-1.5 border-t border-edge/70" aria-hidden="true" />
+              <div className="mx-2 mb-1.5 border-t border-edge" aria-hidden="true" />
             )}
             <div className="space-y-0.5">
               {group.items.map((item) => {
@@ -203,11 +110,11 @@ function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collap
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     title={collapsed ? item.label : undefined}
-                    className={`nav-item group flex h-9 items-center gap-3 rounded-[10px] text-[13px] font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-2.5"} ${
-                      active ? "nav-item-active bg-accent/10 text-ink" : "text-sub hover:bg-hover hover:text-ink"
+                    className={`nav-item group flex h-10 items-center gap-3 rounded-[11px] text-[14px] font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-2.5"} ${
+                      active ? "bg-raised text-accent" : "text-sub hover:bg-hover hover:text-ink"
                     }`}
                   >
-                    <span className={active ? "text-accent" : "text-mute group-hover:text-sub"}><Icon d={item.icon} /></span>
+                    <span className={active ? "" : "text-mute group-hover:text-sub"}><Icon d={item.icon} /></span>
                     {!collapsed && item.label}
                     {collapsed && (
                       <span role="tooltip" className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg border border-edge bg-raised px-2.5 py-1.5 text-[12px] font-medium text-ink opacity-0 shadow-pop transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -222,30 +129,19 @@ function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collap
         ))}
       </nav>
 
-      <div className={`shrink-0 space-y-3 border-t border-edge p-3`}>
-        <SidebarProfile collapsed={collapsed} />
-        <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between"}`}>
-          <ThemeToggle />
-          {cloud && user && (
-            <button
-              onClick={() => void signOut()}
-              className="flex h-9 items-center gap-2 rounded-[10px] px-2.5 text-[13px] text-sub transition-colors hover:bg-hover hover:text-ink"
-              title="Sign out"
-              aria-label="Sign out"
-            >
-              <Icon d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9" size={15} />
-              {!collapsed && "Sign out"}
-            </button>
-          )}
-          {showCollapse && collapsed && (
-            <button onClick={onToggle} className="rounded-md p-1.5 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Expand sidebar" title="Expand sidebar">
-              <Icon d="M9 18l6-6-6-6" size={16} />
-            </button>
-          )}
+      {showCollapse && collapsed && (
+        <div className="flex shrink-0 justify-center border-t border-edge p-3">
+          <button onClick={onToggle} className="rounded-md p-1.5 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Expand sidebar" title="Expand sidebar">
+            <Icon d="M9 18l6-6-6-6" size={16} />
+          </button>
         </div>
-      </div>
+      )}
     </>
   );
+}
+
+function SearchIcon() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>;
 }
 
 function AccountSelector() {
@@ -267,7 +163,7 @@ function AccountSelector() {
     <select
       value={value}
       onChange={(e) => setSelected(e.target.value)}
-      className="h-9 max-w-[9.5rem] truncate rounded-[10px] border border-edge bg-card px-3 text-[13px] text-ink focus:border-accent/60 focus:outline-none sm:max-w-[16rem]"
+      className="h-9 max-w-[8rem] truncate rounded-xl border border-edge bg-card px-3 text-[13px] text-ink focus:border-accent/60 focus:outline-none sm:max-w-[16rem]"
       aria-label="Account"
     >
       <option value="all">All accounts (active)</option>
@@ -332,7 +228,7 @@ function GlobalSearch() {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search trades, strategies, accounts, tags, notes…"
-        className="w-full rounded-[10px] border border-edge bg-surface px-4 py-3 text-[13px] text-ink placeholder:text-mute focus:border-accent/60 focus:outline-none"
+        className="w-full rounded-xl border border-edge bg-surface px-4 py-3 text-[13px] text-ink placeholder:text-mute focus:border-accent/60 focus:outline-none"
       />
       {results && (
         <div className="mt-4 max-h-80 space-y-4 overflow-y-auto">
@@ -434,7 +330,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg" aria-busy="true" aria-label="Opening TradeEdge">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/web-app-manifest-192x192.png" alt="" className="loading-dot h-12 w-12 rounded-[14px]" />
+        <img src="/web-app-manifest-192x192.png" alt="" className="loading-dot h-12 w-12 rounded-[20px]" />
       </div>
     );
   }
@@ -455,34 +351,33 @@ export default function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className={`app-content ${collapsed ? "lg:pl-[72px]" : "lg:pl-[240px]"}`}>
-        <header className="app-topbar sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-edge px-4 lg:px-8">
+        <header className="app-topbar sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-edge px-4 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button onClick={() => setDrawer(true)} className="-ml-1 rounded-lg p-2 text-sub hover:bg-hover hover:text-ink lg:hidden" aria-label="Open navigation">
               <Icon d="M4 6h16 M4 12h16 M4 18h16" size={18} />
             </button>
-            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-[13px]">
-              {current && <span className="hidden text-mute sm:inline">{current.group}</span>}
-              {current && <span className="hidden text-faint sm:inline">/</span>}
-              <span className="truncate font-semibold text-ink">{current?.label ?? "TradeEdge"}</span>
-            </nav>
-          </div>
-          <div className="flex items-center gap-2">
+            <span className="truncate text-[15px] font-semibold text-ink lg:hidden">{current?.label ?? "TradeEdge"}</span>
             <button
               onClick={() => setSearchOpen(true)}
-              className="hidden h-9 items-center gap-2 rounded-[10px] border border-edge bg-card px-3 text-[13px] text-mute transition-colors hover:border-faint hover:text-sub sm:flex"
+              className="hidden h-9 w-[260px] items-center gap-2.5 rounded-xl border border-edge bg-card px-3 text-[13px] text-mute transition-colors hover:border-faint hover:text-sub lg:flex"
               aria-label="Search"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
-              Search
-              <kbd className="rounded border border-edge bg-surface px-1.5 text-[10px] text-mute">{shortcut}</kbd>
+              <SearchIcon />
+              <span className="flex-1 text-left">Search</span>
+              <kbd className="rounded-md border border-edge bg-surface px-1.5 font-sans text-[11px] text-mute">{shortcut}</kbd>
             </button>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button onClick={() => setSearchOpen(true)} className="hidden h-9 w-9 place-items-center rounded-xl border border-edge bg-card text-mute hover:text-ink sm:grid lg:hidden" aria-label="Search"><SearchIcon /></button>
             <AccountSelector />
-            <div className="lg:hidden"><ThemeToggle /></div>
+            <ThemeToggle className="hidden sm:inline-flex" />
+            <span className="hidden h-5 w-px bg-edge sm:block" aria-hidden="true" />
+            <ProfileMenu />
           </div>
         </header>
         <main className="app-main mx-auto max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8">
           {syncError && (
-            <div className="sync-banner mb-5 flex items-center justify-between gap-3 rounded-[10px] border border-neg/30 bg-neg/10 px-4 py-3 text-xs text-neg" role="alert">
+            <div className="sync-banner mb-5 flex items-center justify-between gap-3 rounded-xl border border-neg/30 bg-neg/10 px-4 py-3 text-xs text-neg" role="alert">
               <span>Cloud save failed: {syncError} — your change is only on this device. Check your connection or Supabase setup, then retry.</span>
               <button onClick={clearSyncError} className="shrink-0 rounded-lg border border-neg/40 px-2 py-1 hover:bg-neg/15">Dismiss</button>
             </div>
@@ -490,15 +385,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
           {hydrated ? (
             <>
               {current && !SELF_TITLED.has(current.href) && (
-                <h1 className="mb-5 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">{current.label}</h1>
+                <div className="mb-5"><PageHeader eyebrow={current.group} title={current.label} /></div>
               )}
               <div key={pathname} className="page-enter">{children}</div>
             </>
           ) : (
             <div className="space-y-4" aria-busy="true" aria-label="Loading">
               <div className="skeleton h-8 w-56" />
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-[104px] rounded-[14px]" />)}</div>
-              <div className="skeleton h-[320px] rounded-[14px]" />
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-5">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="skeleton h-[104px] rounded-[20px]" />)}</div>
+              <div className="skeleton h-[320px] rounded-[20px]" />
             </div>
           )}
         </main>

@@ -56,7 +56,7 @@ export function SessionRadar({ title, points }: { title: string; points: RadarPo
   const hasData = points.some((p) => p.total > 0);
 
   return (
-    <div className="rounded-2xl border border-edge bg-card p-4 shadow-[var(--card-shadow)]">
+    <div className="rounded-[20px] border border-edge bg-card p-4 shadow-[var(--card-shadow)]">
       <div className="mb-1 text-sm font-semibold text-ink">{title}</div>
       {!hasData ? (
         <div className="flex h-[180px] items-center justify-center text-xs text-mute">No trades yet</div>

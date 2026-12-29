@@ -11,5 +11,5 @@ import { Skeleton } from "@/components/ui/primitives";
 export function GoHome() {
   const router = useRouter();
   useEffect(() => router.replace("/"), [router]);
-  return <Skeleton className="h-[320px] rounded-[14px]" />;
+  return <Skeleton className="h-[320px] rounded-[20px]" />;
 }

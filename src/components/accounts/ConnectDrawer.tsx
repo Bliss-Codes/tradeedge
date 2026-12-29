@@ -21,7 +21,7 @@ const newToken = () => {
 
 function Option({ title, body, badge, onClick }: { title: string; body: string; badge?: string; onClick: () => void }) {
   return (
-    <button onClick={onClick} className="w-full rounded-2xl border border-edge bg-surface/40 p-4 text-left transition-colors hover:border-accent/50 hover:bg-surface/70">
+    <button onClick={onClick} className="w-full rounded-[20px] border border-edge bg-surface/40 p-4 text-left transition-colors hover:border-accent/50 hover:bg-surface/70">
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold text-ink">{title}</span>
         {badge && <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">{badge}</span>}

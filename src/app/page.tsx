@@ -66,7 +66,7 @@ function WeeklyFocusBanner() {
   }, [reviews]);
   if (!focus) return null;
   return (
-    <div className="flex items-start justify-between gap-3 rounded-[14px] border border-accent/25 bg-accent/5 px-5 py-3.5">
+    <div className="flex items-start justify-between gap-3 rounded-[20px] border border-accent/25 bg-accent/5 px-5 py-3.5">
       <div className="min-w-0">
         <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent">This week&apos;s focus</div>
         <div className="mt-1 whitespace-pre-line text-sm leading-relaxed text-sub">{focus}</div>
@@ -162,7 +162,7 @@ function greeting(): string {
 /** KPI card with an optional visual on the right (gauge, ring, split bar). */
 function KpiWide({ label, value, tone, chip, hint, delta, visual, below }: { label: string; value: string; tone?: number; chip?: string; hint?: string; delta?: { text: string; good: boolean } | null; visual?: React.ReactNode; below?: React.ReactNode }) {
   return (
-    <div className="premium-card flex min-w-0 items-start justify-between gap-3 rounded-[14px] border border-edge bg-card p-4">
+    <div className="premium-card flex min-w-0 items-start justify-between gap-3 rounded-[20px] border border-edge bg-card p-4">
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 text-[12px] font-medium text-mute">
           {label}
@@ -193,7 +193,7 @@ function RecentList({ trades, currency, onOpen }: { trades: Trade[]; currency: s
         <ul className="px-2 pb-2">
           {trades.map((t) => (
             <li key={t.id}>
-              <button onClick={() => onOpen(t)} className="flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left transition-colors hover:bg-hover">
+              <button onClick={() => onOpen(t)} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-hover">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
                     {t.pair}
@@ -321,8 +321,10 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Dashboard"
-        description={`${greeting()}${name ? `, ${name}` : ""} · ${win.label} · ${stats.total} trade${stats.total === 1 ? "" : "s"}`}
+        hero
+        eyebrow="Dashboard"
+        title={`${greeting()}${name ? `, ${name}` : ""}`}
+        description={`${win.label} · ${stats.total} trade${stats.total === 1 ? "" : "s"}`}
         actions={
           <>
             <Tabs tabs={[...RANGES]} active={range} onChange={(t) => setRange(t as Range)} />
@@ -333,7 +335,7 @@ export default function DashboardPage() {
       />
 
       {pendingReview > 0 && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-[14px] border border-warn/30 bg-warn/5 px-5 py-3.5 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-3 rounded-[20px] border border-warn/30 bg-warn/5 px-5 py-3.5 sm:flex-row sm:items-center">
           <div>
             <div className="text-[13px] font-medium text-ink">{pendingReview} imported trade{pendingReview === 1 ? "" : "s"} need your review</div>
             <p className="text-[12px] text-mute">Add the emotion, whether you followed your plan, and why you took it. That is where the improving happens.</p>
@@ -343,7 +345,7 @@ export default function DashboardPage() {
       )}
       <WeeklyFocusBanner />
       {!reviewedToday && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-[14px] border border-edge bg-card px-5 py-3.5 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-3 rounded-[20px] border border-edge bg-card px-5 py-3.5 sm:flex-row sm:items-center">
           <div>
             <div className="text-[13px] font-medium text-ink">You haven&apos;t reviewed today</div>
             <p className="text-[12px] text-mute">Two minutes of reflection at the close does more for your edge than another chart.</p>
@@ -353,7 +355,7 @@ export default function DashboardPage() {
       )}
 
       {/* Headline numbers */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
         <KpiWide label="Net P&L" chip={String(stats.total)} value={fmtMoney(stats.netPnl, currency)} tone={stats.netPnl} delta={hasPrev ? pctDelta(stats.netPnl, prev.netPnl, win.prevLabel) : null} hint={`${fmtMoney(expectancy, currency)} per trade · ${fmtR(stats.netRR)}`} />
         <KpiWide label="Trade win %" value={fmtPct(stats.winRate)} delta={hasPrev ? diffDelta(`${stats.winRate - prev.winRate >= 0 ? "+" : "−"}${Math.abs(stats.winRate - prev.winRate).toFixed(1)} pp`, stats.winRate - prev.winRate) : null} hint={hasPrev ? undefined : `${stats.wins}W · ${stats.breakevens}BE · ${stats.losses}L`} visual={<SemiGauge won={stats.wins} even={stats.breakevens} lost={stats.losses} label={`${stats.wins} wins, ${stats.breakevens} breakeven, ${stats.losses} losses`} />} />
         <KpiWide label="Profit factor" value={fmtPF(stats.profitFactor)} delta={hasPrev && Number.isFinite(stats.profitFactor) && Number.isFinite(prev.profitFactor) ? diffDelta(`${stats.profitFactor - prev.profitFactor >= 0 ? "+" : "−"}${Math.abs(stats.profitFactor - prev.profitFactor).toFixed(2)}`, stats.profitFactor - prev.profitFactor) : null} hint={hasPrev ? undefined : "gross win ÷ gross loss"} visual={<ShareRing good={grossWin} bad={grossLoss} label={`Gross profit ${fmtMoney(grossWin, currency)}, gross loss ${fmtMoney(grossLoss, currency)}`} />} />

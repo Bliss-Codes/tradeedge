@@ -73,7 +73,7 @@ export function WinnersLosers({ trades, currency = "USD" }: { trades: Trade[]; c
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <div className="rounded-2xl border border-pos/40 bg-pos/[0.03] p-5">
+      <div className="rounded-[20px] border border-pos/40 bg-pos/[0.03] p-5">
         <div className="mb-2 flex items-baseline justify-between">
           <h3 className="text-base font-semibold text-pos">Winners</h3>
           <span className="font-mono text-sm text-pos">{fmtMoney(winMoney, currency)}</span>
@@ -88,7 +88,7 @@ export function WinnersLosers({ trades, currency = "USD" }: { trades: Trade[]; c
         </div>
       </div>
 
-      <div className="rounded-2xl border border-neg/40 bg-neg/[0.03] p-5">
+      <div className="rounded-[20px] border border-neg/40 bg-neg/[0.03] p-5">
         <div className="mb-2 flex items-baseline justify-between">
           <h3 className="text-base font-semibold text-neg">Losers</h3>
           <span className="font-mono text-sm text-neg">{fmtMoney(lossMoney, currency)}</span>

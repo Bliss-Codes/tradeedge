@@ -27,7 +27,7 @@ function AccountRisk({ account }: { account: Account }) {
       : { border: "border-warn/40", bg: "bg-warn/10", text: "text-warn", bar: "rgb(var(--warn))" };
 
   return (
-    <div className={`rounded-2xl border ${tone.border} ${tone.bg} p-4`}>
+    <div className={`rounded-[20px] border ${tone.border} ${tone.bg} p-4`}>
       <div className="mb-2 flex items-center justify-between">
         <div className={`text-sm font-semibold ${tone.text}`}>
           {r.level === "breach" ? "⚠ Risk limit breached" : r.oneTradeAway ? "One trade from your daily limit" : "Approaching risk limit"} · {account.name}
@@ -80,7 +80,7 @@ function WeekendReminder({ accounts }: { accounts: Account[] }) {
   if (!day || dismissed || prop.length === 0) return null;
   const lost = accounts.filter((a) => a.breach?.firmRules.some((r) => /weekend/i.test(r)));
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm">
+    <div className="flex items-start gap-3 rounded-[20px] border border-warn/40 bg-warn/10 px-4 py-3 text-sm">
       <div className="text-warn">
         <span className="font-semibold">It&apos;s Friday:</span> close your prop-account trades before the weekend.
         {lost.length > 0 && <span className="text-sub"> You lost {lost.map((a) => a.name).join(", ")} to the weekend rule.</span>}

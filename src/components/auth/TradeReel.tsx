@@ -50,21 +50,21 @@ function Chart({ t, still }: { t: Example; still: boolean }) {
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={`reel ${still ? "reel-still" : ""} block h-full w-full`} aria-hidden="true">
-      <rect className="reel-grow" style={at(entryDelay)} x={zone} width={width} {...box(0, target)} fill="#d6ff30" opacity="0.1" />
+      <rect className="reel-grow" style={at(entryDelay)} x={zone} width={width} {...box(0, target)} fill="#5fe0a0" opacity="0.1" />
       <rect className="reel-grow" style={at(entryDelay)} x={zone} width={width} {...box(0, -1)} fill="#ff6b5e" opacity="0.13" />
       {candles.map((c, i) => (
         <g key={i} className="reel-candle" style={at(i * MS_PER_CANDLE)}>
-          <line x1={xOf(i)} x2={xOf(i)} y1={y(c.top)} y2={y(c.low)} stroke={c.up ? "#d6ff30" : "#7d9a8b"} strokeWidth="1.6" />
-          <rect x={xOf(i) - 6.5} width="13" y={Math.min(y(c.open), y(c.close))} height={Math.max(2.5, Math.abs(y(c.open) - y(c.close)))} rx="2" fill={c.up ? "#d6ff30" : "#7d9a8b"} />
+          <line x1={xOf(i)} x2={xOf(i)} y1={y(c.top)} y2={y(c.low)} stroke={c.up ? "#5fe0a0" : "#7d9a8b"} strokeWidth="1.6" />
+          <rect x={xOf(i) - 6.5} width="13" y={Math.min(y(c.open), y(c.close))} height={Math.max(2.5, Math.abs(y(c.open) - y(c.close)))} rx="2" fill={c.up ? "#5fe0a0" : "#7d9a8b"} />
         </g>
       ))}
-      {([["Target", target, "#d6ff30"], ["Entry", 0, "#f2f7f0"], ["Stop", -1, "#ff8a7f"]] as const).map(([name, r, c]) => (
+      {([["Target", target, "#5fe0a0"], ["Entry", 0, "#f2f7f0"], ["Stop", -1, "#ff8a7f"]] as const).map(([name, r, c]) => (
         <g key={name}>
           <line className="reel-line" style={at(entryDelay)} pathLength="1" x1={zone} x2={zone + width} y1={y(r)} y2={y(r)} stroke={c} strokeWidth="1.6" />
           <text className="reel-fade" style={at(entryDelay + 350)} x={zone + width + 8} y={y(r) + 5} fill={c} fontSize="14" fontWeight="500">{name}</text>
         </g>
       ))}
-      <circle className="reel-ring" style={at(endDelay)} cx={xOf(t.path.length - 1)} cy={y(t.path[t.path.length - 1])} r="11" fill="none" stroke={win ? "#d6ff30" : "#ff8a7f"} strokeWidth="2" />
+      <circle className="reel-ring" style={at(endDelay)} cx={xOf(t.path.length - 1)} cy={y(t.path[t.path.length - 1])} r="11" fill="none" stroke={win ? "#5fe0a0" : "#ff8a7f"} strokeWidth="2" />
     </svg>
   );
 }
@@ -76,7 +76,7 @@ function Row({ t, still }: { t: Example; still: boolean }) {
       <span className="w-[74px] font-medium text-[#f2f7f0]">{t.pair}</span>
       <span className="w-12 text-[#a9beb2]">{t.side}</span>
       <span className="min-w-0 flex-1 truncate text-[#a9beb2]">{t.note}</span>
-      <span className={`font-semibold tabular-nums ${win ? "text-[#d6ff30]" : "text-[#ff8a7f]"}`}>{win ? "+" : "−"}{Math.abs(t.result).toFixed(1)}R</span>
+      <span className={`font-semibold tabular-nums ${win ? "text-[#5fe0a0]" : "text-[#ff8a7f]"}`}>{win ? "+" : "−"}{Math.abs(t.result).toFixed(1)}R</span>
     </li>
   );
 }

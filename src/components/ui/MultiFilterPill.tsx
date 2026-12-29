@@ -75,7 +75,7 @@ export function MultiFilterPill({
         onClick={toggleOpen}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`relative max-w-[16rem] truncate rounded-[10px] border py-1.5 pl-3.5 pr-8 text-left text-xs outline-none transition ${
+        className={`relative max-w-[16rem] truncate rounded-xl border py-1.5 pl-3.5 pr-8 text-left text-xs outline-none transition ${
           active ? "border-accent/60 bg-accent/10 text-accent" : "border-edge bg-card text-sub hover:border-mute/50"
         }`}
       >
@@ -105,7 +105,7 @@ export function MultiFilterPill({
                     onClick={() => toggle(v)}
                     className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm hover:bg-surface"
                   >
-                    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "border-accent bg-accent text-black" : "border-edge bg-transparent"}`}>
+                    <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${on ? "border-fill bg-fill text-onaccent" : "border-edge bg-transparent"}`}>
                       {on && (
                         <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3.5"><path d="M5 12l5 5 9-10" /></svg>
                       )}

@@ -84,7 +84,7 @@ export function CalendarPanel() {
       <button
         onClick={() => setOpenDay(k)}
         aria-label={`${date.toDateString()}${dayTrades.length ? `, ${dayTrades.length} trades, ${fmtMoney(net, currency)}` : ", no trades"}`}
-        className={`relative flex flex-col rounded-[10px] border p-2 text-left transition-colors hover:border-accent/60 ${tall ? "min-h-28" : "min-h-[84px]"} ${tone} ${isToday ? "ring-1 ring-accent/60" : ""} ${
+        className={`relative flex flex-col rounded-xl border p-2 text-left transition-colors hover:border-accent/60 ${tall ? "min-h-28" : "min-h-[84px]"} ${tone} ${isToday ? "ring-1 ring-accent/60" : ""} ${
           inMonth || view !== "Monthly" ? "" : "opacity-30"
         }`}
       >
@@ -148,7 +148,7 @@ export function CalendarPanel() {
               {weekRows.map((row, w) => (
                 <div key={w} className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(96px,1.1fr)] gap-1.5">
                   {row.map((d) => <DayCell key={d.toISOString()} date={d} />)}
-                  <div className="flex min-h-[84px] flex-col justify-center rounded-[10px] border border-edge bg-card px-3 py-2">
+                  <div className="flex min-h-[84px] flex-col justify-center rounded-xl border border-edge bg-card px-3 py-2">
                     <div className="text-[11px] text-mute">Week {w + 1}</div>
                     <div className={`font-mono text-[15px] font-semibold ${weekStats[w].count ? (weekStats[w].pnl > 0 ? "text-pos" : weekStats[w].pnl < 0 ? "text-neg" : "text-ink") : "text-mute"}`}>{fmtMoney(weekStats[w].pnl, currency)}</div>
                     <div className="mt-1 w-fit rounded-md bg-hover px-1.5 py-0.5 text-[10px] text-sub">{weekStats[w].days} day{weekStats[w].days === 1 ? "" : "s"}</div>
@@ -158,7 +158,7 @@ export function CalendarPanel() {
             </div>
           </div>
         </div>
-        <div className={`mt-3 flex items-center justify-end gap-3 rounded-[10px] border px-4 py-2.5 ${weekTone(monthPnl, monthCount)}`}>
+        <div className={`mt-3 flex items-center justify-end gap-3 rounded-xl border px-4 py-2.5 ${weekTone(monthPnl, monthCount)}`}>
           <span className="text-xs text-mute">Month total:</span>
           <span className="font-mono text-base font-bold">{fmtMoney(monthPnl, currency)}</span>
           <span className="text-xs text-mute">{monthCount} trade{monthCount === 1 ? "" : "s"}</span>

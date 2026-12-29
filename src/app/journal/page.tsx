@@ -59,7 +59,7 @@ function CopiesBadge({ n }: { n?: number }) {
 function GalleryCard({ trade, copies, onOpen }: { trade: Trade; copies?: number; onOpen: () => void }) {
   const url = useImageUrl(trade.beforeImageIds[0] ?? null);
   return (
-    <button onClick={onOpen} className="group overflow-hidden rounded-2xl border border-edge bg-card text-left transition-colors hover:border-accent/40">
+    <button onClick={onOpen} className="group overflow-hidden rounded-[20px] border border-edge bg-card text-left transition-colors hover:border-accent/40">
       <div className={`flex items-center justify-center bg-surface ${trade.beforeImageIds.length ? "h-40" : "h-9"}`}>
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -245,6 +245,7 @@ function JournalInner() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Overview"
         title="Journal"
         description={`${trades.length} ${tab === "Missed" ? "missed setups" : "trades"} logged · every fill, with its real numbers`}
         actions={
@@ -381,7 +382,7 @@ function JournalInner() {
           </ul>
         </Card>
         <Card className="hidden p-0 md:block">
-          <div className="max-h-[calc(100vh-260px)] min-h-[320px] overflow-auto rounded-[14px]">
+          <div className="max-h-[calc(100vh-260px)] min-h-[320px] overflow-auto rounded-[20px]">
             <table className="te-table min-w-[900px]">
               <thead>
                 <tr>

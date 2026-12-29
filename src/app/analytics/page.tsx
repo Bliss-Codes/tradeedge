@@ -31,7 +31,7 @@ import {
   signColor,
 } from "@/lib/metrics";
 import type { MonthlyYearRow } from "@/lib/metrics";
-import { Card, EmptyState, SectionTitle, Stat, Tabs, Select } from "@/components/ui/primitives";
+import { Card, EmptyState, PageHeader, SectionTitle, Stat, Tabs, Select } from "@/components/ui/primitives";
 import { GroupTable } from "@/components/ui/GroupTable";
 import { EdgeCheck } from "@/components/analytics/EdgeCheck";
 import { KpiRadar, KpiAxis } from "@/components/charts/KpiRadar";
@@ -100,8 +100,8 @@ function MonthlyGrid({ rows, currency, startingBalance }: { rows: MonthlyYearRow
     <div>
       {startingBalance ? (
         <div className="mb-3 flex gap-1 text-xs">
-          <button onClick={() => setMode("pct")} className={`rounded-lg px-2.5 py-1 transition-colors ${mode === "pct" ? "bg-accent text-bg" : "border border-edge text-mute hover:text-sub"}`}>% return</button>
-          <button onClick={() => setMode("money")} className={`rounded-lg px-2.5 py-1 transition-colors ${mode === "money" ? "bg-accent text-bg" : "border border-edge text-mute hover:text-sub"}`}>{currency}</button>
+          <button onClick={() => setMode("pct")} className={`rounded-lg px-2.5 py-1 transition-colors ${mode === "pct" ? "bg-fill text-onaccent" : "border border-edge text-mute hover:text-sub"}`}>% return</button>
+          <button onClick={() => setMode("money")} className={`rounded-lg px-2.5 py-1 transition-colors ${mode === "money" ? "bg-fill text-onaccent" : "border border-edge text-mute hover:text-sub"}`}>{currency}</button>
         </div>
       ) : (
         <p className="mb-3 text-[11px] text-mute">Set a starting balance on the account to see % returns.</p>
@@ -288,7 +288,7 @@ function FilterPill({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`appearance-none rounded-[10px] border py-1.5 pl-3.5 pr-8 text-xs outline-none transition ${
+        className={`appearance-none rounded-xl border py-1.5 pl-3.5 pr-8 text-xs outline-none transition ${
           active ? "border-accent/60 bg-accent/10 text-accent" : "border-edge bg-card text-sub hover:border-mute/50"
         }`}
       >
@@ -335,7 +335,7 @@ function HeadStat({
   return (
     <div>
       <div className="text-xs text-mute">{label}</div>
-      <div className="mt-1 flex items-baseline gap-2">
+      <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
         <span className={`font-mono text-2xl font-semibold ${tone !== undefined ? signColor(tone) : "text-ink"}`}>
           {value}
           {sup && <span className="ml-1 align-super text-[11px] font-normal text-mute">{sup}</span>}
@@ -367,7 +367,7 @@ function MiniMetric({
   note?: string;
 }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-edge bg-card pt-4">
+    <div className="relative overflow-hidden rounded-[20px] border border-edge bg-card pt-4">
       <div className="flex items-start justify-between px-4">
         <div>
           <div className="text-[11px] text-mute">{label}</div>
@@ -717,15 +717,12 @@ export default function AnalyticsPage() {
       {/* Compact pill filters — chips below show only what's active, so the
           bar stays quiet until you use it. */}
       <div className="analytics-header flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">Analytics</h1>
-          <p className="mt-1 text-[13px] text-mute">Review performance, execution quality, and where your edge is strongest.</p>
-        </div>
+        <PageHeader eyebrow="Overview" title="Analytics" description="Review performance, execution quality, and where your edge is strongest." />
         <div className="analytics-summary font-mono text-[11px] text-mute">{trades.length} trades in view</div>
       </div>
 
       <div className="analytics-filter-shell flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap lg:flex-wrap lg:overflow-visible">
-        <div className="flex rounded-[10px] border border-edge p-0.5">
+        <div className="flex rounded-xl border border-edge p-0.5">
           {([
             ["live", "Live"],
             ["backtest", "Backtest"],
@@ -734,7 +731,7 @@ export default function AnalyticsPage() {
             <button
               key={v}
               onClick={() => setDataset(v)}
-              className={`rounded-[10px] px-3 py-1 text-xs transition ${
+              className={`rounded-xl px-3 py-1 text-xs transition ${
                 dataset === v ? "bg-surface text-ink" : "text-mute hover:text-sub"
               }`}
             >
@@ -745,7 +742,7 @@ export default function AnalyticsPage() {
         </div>
 
         {dataset === "live" && (
-        <div className="flex rounded-[10px] border border-edge p-0.5">
+        <div className="flex rounded-xl border border-edge p-0.5">
           {([
             ["all", "All"],
             ["funded", "Funded"],
@@ -754,7 +751,7 @@ export default function AnalyticsPage() {
             <button
               key={v}
               onClick={() => setStage(v)}
-              className={`rounded-[10px] px-3 py-1 text-xs transition ${
+              className={`rounded-xl px-3 py-1 text-xs transition ${
                 stage === v ? "bg-surface text-ink" : "text-mute hover:text-sub"
               }`}
             >

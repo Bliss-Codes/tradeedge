@@ -5,7 +5,7 @@ import { signColor } from "@/lib/metrics";
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className={`premium-card relative rounded-[14px] border border-edge bg-card ${/(^|\s)p-/.test(className) ? "" : "p-5"} ${className}`}>
+    <div className={`premium-card relative rounded-[20px] border border-edge bg-card ${/(^|\s)p-/.test(className) ? "" : "p-5"} ${className}`}>
       {children}
     </div>
   );
@@ -20,13 +20,14 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   );
 }
 
-/** Page title block shared by every screen: title, optional description, right-aligned actions. */
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+/** Page title block shared by every screen. `hero` sets it on the green panel used at the top of the dashboard. */
+export function PageHeader({ eyebrow, title, description, actions, hero }: { eyebrow?: string; title: string; description?: string; actions?: ReactNode; hero?: boolean }) {
   return (
-    <div className="mb-1 flex flex-wrap items-end justify-between gap-3">
+    <div className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-4 ${hero ? "page-hero rounded-3xl border border-edge px-5 py-6 sm:px-7" : "mb-1"}`}>
       <div className="min-w-0">
-        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
-        {description && <p className="mt-1 text-[13px] text-mute">{description}</p>}
+        {eyebrow && <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.09em] text-mute">{eyebrow}</div>}
+        <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
+        {description && <p className="mt-1 text-[14px] text-sub">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -38,7 +39,7 @@ export function Kpi({
   label, value, tone, delta, hint, className = "",
 }: { label: string; value: ReactNode; tone?: number; delta?: { text: string; good: boolean } | null; hint?: string; className?: string }) {
   return (
-    <div className={`premium-card min-w-0 rounded-[14px] border border-edge bg-card p-4 ${className}`}>
+    <div className={`premium-card min-w-0 rounded-[20px] border border-edge bg-card p-4 ${className}`}>
       <div className="text-[12px] font-medium text-mute">{label}</div>
       <div className={`mt-1.5 truncate font-mono text-[26px] font-semibold leading-none tracking-tight ${tone !== undefined ? signColor(tone) : "text-ink"}`}>{value}</div>
       <div className="mt-2 flex min-h-[18px] items-center gap-2 text-[11px] text-mute">
@@ -102,7 +103,7 @@ export function Button({
   type?: "button" | "submit";
 }) {
   const styles = {
-    primary: "bg-accent text-onaccent font-semibold hover:bg-accent/90 active:bg-accent/80",
+    primary: "bg-fill text-onaccent font-semibold hover:bg-fill/90 active:bg-fill/80",
     ghost: "border border-edge bg-card text-ink hover:bg-hover active:bg-raised",
     danger: "border border-neg/30 text-neg hover:bg-neg/10 active:bg-neg/15",
     subtle: "text-sub hover:bg-hover hover:text-ink",
@@ -115,7 +116,7 @@ export function Button({
       title={title}
       onClick={onClick}
       aria-busy={loading || undefined}
-      className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-medium press disabled:opacity-40 ${sizes} ${styles} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl font-medium press disabled:opacity-40 ${sizes} ${styles} ${className}`}
     >
       {loading && <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
       {children}
@@ -170,7 +171,7 @@ export function Field({ label, children, className = "" }: { label: string; chil
 }
 
 export const inputCls =
-  "w-full min-h-9 rounded-[10px] border border-edge bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/40 transition-colors";
+  "w-full min-h-9 rounded-xl border border-edge bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/40 transition-colors";
 
 /**
  * Number input that keeps the user's raw keystrokes (so "0.02", "1.", "-" mid-typing
@@ -295,15 +296,15 @@ export function Tabs({
   className?: string;
 }) {
   return (
-    <div role="tablist" className={`inline-flex flex-wrap gap-0.5 rounded-[10px] border border-edge bg-surface p-0.5 ${className ?? ""}`}>
+    <div role="tablist" className={`tabs inline-flex flex-wrap gap-0.5 rounded-[14px] p-1 ${className ?? ""}`}>
       {tabs.map((t) => (
         <button
           key={t}
           role="tab"
           aria-selected={active === t}
           onClick={() => onChange(t)}
-          className={`rounded-[8px] px-3 py-1.5 text-[13px] font-medium transition-colors ${
-            active === t ? "tab-on bg-raised text-ink shadow-sm ring-1 ring-edge" : "text-mute hover:text-ink"
+          className={`rounded-[10px] px-3 py-1.5 text-[13px] font-medium transition-colors ${
+            active === t ? "tab-on" : "text-mute hover:text-ink"
           }`}
         >
           {t}
@@ -343,7 +344,7 @@ export function Modal({
   return (
     <div className="modal-enter fixed inset-0 !m-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label={title} onClick={persistent ? undefined : onClose}>
       <div
-        className={`mt-4 w-full ${wide ? "max-w-4xl" : "max-w-2xl"} rounded-2xl border border-edge bg-card shadow-pop`}
+        className={`mt-4 w-full ${wide ? "max-w-4xl" : "max-w-2xl"} rounded-3xl border border-edge bg-card shadow-pop`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-edge px-6 py-4">
