@@ -35,7 +35,7 @@ export function Lightbox({ ids, index, onClose }: { ids: string[]; index: number
   }, [ids.length, onClose]);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4" onClick={onClose}>
+    <div className="fixed inset-0 !m-0 z-[60] flex items-center justify-center bg-black/90 p-4" onClick={onClose}>
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={url} alt="Trade screenshot" className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />

@@ -13,8 +13,8 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="mb-4 flex min-h-[36px] items-center justify-between gap-3">
-      <h2 className="section-title text-[13px] font-semibold tracking-tight text-ink">{children}</h2>
+    <div className="mb-4 flex min-h-[24px] items-center justify-between gap-3">
+      <h2 className="section-title text-[15px] font-semibold tracking-tight text-ink">{children}</h2>
       {action}
     </div>
   );
@@ -23,7 +23,7 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
 /** Page title block shared by every screen: title, optional description, right-aligned actions. */
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-1 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
         {description && <p className="mt-1 text-[13px] text-mute">{description}</p>}
@@ -115,7 +115,7 @@ export function Button({
       title={title}
       onClick={onClick}
       aria-busy={loading || undefined}
-      className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-medium transition-colors disabled:opacity-40 ${sizes} ${styles} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] font-medium press disabled:opacity-40 ${sizes} ${styles} ${className}`}
     >
       {loading && <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
       {children}
@@ -171,7 +171,6 @@ export function Field({ label, children, className = "" }: { label: string; chil
 
 export const inputCls =
   "w-full min-h-9 rounded-[10px] border border-edge bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-faint focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/40 transition-colors";
-  "w-full rounded-xl border border-edge bg-surface px-3 py-2 text-sm text-ink placeholder:text-mute focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/40 transition-colors";
 
 /**
  * Number input that keeps the user's raw keystrokes (so "0.02", "1.", "-" mid-typing
@@ -304,7 +303,7 @@ export function Tabs({
           aria-selected={active === t}
           onClick={() => onChange(t)}
           className={`rounded-[8px] px-3 py-1.5 text-[13px] font-medium transition-colors ${
-            active === t ? "bg-raised text-ink shadow-sm ring-1 ring-edge" : "text-mute hover:text-ink"
+            active === t ? "tab-on bg-raised text-ink shadow-sm ring-1 ring-edge" : "text-mute hover:text-ink"
           }`}
         >
           {t}
@@ -342,14 +341,14 @@ export function Modal({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label={title} onClick={persistent ? undefined : onClose}>
+    <div className="modal-enter fixed inset-0 !m-0 z-50 flex items-start justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-8" role="dialog" aria-modal="true" aria-label={title} onClick={persistent ? undefined : onClose}>
       <div
         className={`mt-4 w-full ${wide ? "max-w-4xl" : "max-w-2xl"} rounded-2xl border border-edge bg-card shadow-pop`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-edge px-6 py-4">
           <h3 className="text-[15px] font-semibold text-ink">{title}</h3>
-          <button onClick={onClose} className="rounded-lg p-1 text-mute transition-colors hover:text-ink" aria-label="Close">
+          <button onClick={onClose} className="-mr-2 rounded-lg p-2 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Close">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 6L6 18M6 6l12 12" />
             </svg>

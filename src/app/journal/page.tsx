@@ -262,11 +262,20 @@ function JournalInner() {
       {tab === "Backtest" && (
         <p className="text-xs text-mute">Backtest journal — these trades stay out of live stats, risk limits, and Challenge Mode.</p>
       )}
+      {filtered.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Kpi label="Trades" value={String(summary.total)} hint={fills.length !== filtered.length ? `${fills.length} account entries` : undefined} />
+          <Kpi label="Net P&L" value={fmtMoney(summary.netPnl)} tone={summary.netPnl} />
+          <Kpi label="Win rate" value={fmtPct(summary.winRate)} hint={`${summary.wins}W · ${summary.losses}L`} />
+          <Kpi label="Average R" value={fmtR(summary.avgRR)} tone={summary.avgRR} />
+        </div>
+      )}
+
       {/* Toolbar */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <Tabs tabs={["List", "Gallery"]} active={view} onChange={setView} />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pair, notes, tags…" className="max-w-60 flex-1" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pair, notes, tags…" aria-label="Search trades" className="min-w-[180px] flex-1 sm:max-w-72" />
           <Button variant={filtersOpen || activeFilters ? "subtle" : "ghost"} onClick={() => setFiltersOpen((v) => !v)}>
             Filters{activeFilters ? ` (${activeFilters})` : ""}
           </Button>
@@ -339,19 +348,10 @@ function JournalInner() {
         )}
       </div>
 
-      {filtered.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Trades" value={String(summary.total)} hint={fills.length !== filtered.length ? `${fills.length} account entries` : undefined} />
-          <Kpi label="Net P&L" value={fmtMoney(summary.netPnl)} tone={summary.netPnl} />
-          <Kpi label="Win rate" value={fmtPct(summary.winRate)} hint={`${summary.wins}W · ${summary.losses}L`} />
-          <Kpi label="Average R" value={fmtR(summary.avgRR)} tone={summary.avgRR} />
-        </div>
-      )}
-
-      <div className="flex items-center justify-between text-xs text-mute">
+      {(filtered.length !== trades.length || pair || fills.length !== filtered.length) && <div className="flex items-center justify-between text-xs text-mute">
         <span>{pair ? `${pair} · ` : ""}{filtered.length} trade{filtered.length === 1 ? "" : "s"} shown{fills.length !== filtered.length ? ` · ${fills.length - filtered.length > 0 ? filtered.filter((r) => (membersOf.get(r.id)?.length ?? 1) > 1).length : 0} taken on several accounts, shown once` : ""}</span>
         {pair && <button type="button" onClick={() => setPair("")} className="text-mute hover:text-ink">Clear pair</button>}
-      </div>
+      </div>}
 
       {filtered.length === 0 ? (
         <EmptyState
@@ -360,7 +360,27 @@ function JournalInner() {
           action={trades.length === 0 ? <Button onClick={() => setLogOpen(true)}>Log trade</Button> : undefined}
         />
       ) : view === "List" ? (
-        <Card className="p-0">
+        <>
+        <Card className="p-0 md:hidden">
+          <ul>
+            {filtered.map((t) => (
+              <li key={t.id} className="border-t border-edge/60 first:border-t-0">
+                <button type="button" onClick={() => { setReplay(false); setDetailId(t.id); }} className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-hover">
+                  <span className={`h-9 w-1 shrink-0 rounded-full ${t.pnl > 0 || (t.pnl === 0 && t.rr > 0) ? "bg-pos" : t.pnl < 0 || t.rr < 0 ? "bg-neg" : "bg-faint"}`} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2 text-[15px] font-semibold text-ink">{t.pair}<span className="text-[13px] font-normal text-sub">{t.direction === "long" ? "Long" : "Short"}</span>{t.needsReview && <Badge tone="warn">Review</Badge>}</span>
+                    <span className="mt-0.5 block truncate text-[12px] text-mute">{fmtDate(t.date)} · {strategies.find((s) => s.id === t.strategyId)?.name ?? acctLabel(t)}</span>
+                  </span>
+                  <span className="shrink-0 text-right font-mono">
+                    <span className={`block text-[15px] font-semibold ${t.rrUnknown ? "text-mute" : signColor(t.rr)}`}>{fmtTradeR(t)}</span>
+                    <span className={`block text-[12px] ${signColor(t.pnl)}`}>{t.pnl !== 0 ? fmtMoney(t.pnl) : "—"}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card className="hidden p-0 md:block">
           <div className="max-h-[calc(100vh-260px)] min-h-[320px] overflow-auto rounded-[14px]">
             <table className="te-table min-w-[900px]">
               <thead>
@@ -432,7 +452,7 @@ function JournalInner() {
                     </td>
                     <td><OutcomePill rr={t.rr} pnl={t.pnl} /></td>
                     <td onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="row-actions flex items-center justify-end gap-1">
                         <button
                           onClick={() => setEditing(trades.find((x) => x.id === t.id) ?? t)}
                           title="Edit"
@@ -459,6 +479,7 @@ function JournalInner() {
             </table>
           </div>
         </Card>
+        </>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((t) => (

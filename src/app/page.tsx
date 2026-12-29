@@ -6,8 +6,9 @@ import { useApp, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
 import { computeStats, equityCurve, dailyPnl, statsByGroup, fmtPF, fmtPct, fmtR, fmtMoney, fmtDate, signColor, fmtTradeR, isoWeekKey, adherenceDetail, type Stats } from "@/lib/metrics";
 import { buildInsights } from "@/lib/insights";
 import { computeEdgeScore } from "@/lib/score";
-import { Badge, Button, Card, EmptyState, OutcomePill, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
+import { Badge, Button, Card, OutcomePill, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
 import { SemiGauge, ShareRing, SplitBar } from "@/components/charts/Gauges";
+import { Welcome } from "@/components/ui/Welcome";
 import { InsightsPanel } from "@/components/ui/InsightsPanel";
 import { EdgeScoreCard } from "@/components/ui/EdgeScoreCard";
 import { EquityCurve, DailyPnlBars } from "@/components/charts/EquityCurve";
@@ -186,7 +187,7 @@ function Distribution({ stats, trades }: { stats: Stats; trades: Trade[] }) {
 /** KPI card with an optional visual on the right (gauge, ring, split bar). */
 function KpiWide({ label, value, tone, chip, hint, delta, visual, below }: { label: string; value: string; tone?: number; chip?: string; hint?: string; delta?: { text: string; good: boolean } | null; visual?: React.ReactNode; below?: React.ReactNode }) {
   return (
-    <div className="premium-card flex min-w-0 items-center justify-between gap-3 rounded-[14px] border border-edge bg-card p-4">
+    <div className="premium-card flex min-w-0 items-start justify-between gap-3 rounded-[14px] border border-edge bg-card p-4">
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 text-[12px] font-medium text-mute">
           {label}
@@ -347,16 +348,7 @@ export default function DashboardPage() {
 
   if (!hasAnyData) {
     return (
-      <EmptyState
-        title="Welcome to TradeEdge"
-        body="Your journal is empty. Import your MT5 history or log your first trade, or load sample data to explore the workstation."
-        action={
-          <div className="flex flex-wrap justify-center gap-2">
-            <Link href="/accounts"><Button>Import MT5 history</Button></Link>
-            <Button variant="ghost" onClick={loadSample}>Load sample data</Button>
-          </div>
-        }
-      />
+      <Welcome name={name} onSample={loadSample} />
     );
   }
 

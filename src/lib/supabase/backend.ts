@@ -34,14 +34,16 @@ async function userId(): Promise<string> {
 export class SupabaseBackend implements Backend {
   async fetchAll(): Promise<Snapshot> {
     const sb = db();
-    const [accounts, trades, strategies, missed, reviews, profile] = await Promise.all([
+    const [accounts, trades, strategies, missed, reviews, profile, me] = await Promise.all([
       sb.from(TABLES.account).select("data"),
       sb.from(TABLES.trade).select("data"),
       sb.from(TABLES.strategy).select("data"),
       sb.from(TABLES.missed).select("data"),
       sb.from(TABLES.review).select("data"),
       sb.from("profiles").select("custom_tags").maybeSingle(),
+      sb.auth.getUser(),
     ]);
+    const saved = (me.data.user?.user_metadata?.tradeedge_profile ?? {}) as Profile;
     const rows = <T,>(r: { data: { data: T }[] | null; error: unknown }) => (r.data ?? []).map((x) => x.data);
     return {
       accounts: rows<Account>(accounts),
@@ -50,9 +52,9 @@ export class SupabaseBackend implements Backend {
       missed: rows<MissedTrade>(missed),
       reviews: rows<DayReview>(reviews),
       customTags: (profile.data?.custom_tags as string[] | undefined) ?? [],
-      customViolations: [],
-      customEmotions: [],
-      profile: {},
+      customViolations: saved.customViolations ?? [],
+      customEmotions: saved.customEmotions ?? [],
+      profile: saved,
     };
   }
 

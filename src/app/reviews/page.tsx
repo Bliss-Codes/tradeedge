@@ -340,7 +340,7 @@ export default function ReviewsPage() {
                     <div className="py-6 text-center text-sm text-mute">No exit reasons logged this month.</div>
                   ) : (
                     exitDist.map((d) => (
-                      <BarRow key={d.key} label={d.key} value={d.pct} max={100} display={`${fmtPct(d.pct)} · ${d.count}t`} color={d.key === "Stop Loss" ? "#EF4444" : d.key === "Take Profit" ? "#22C55E" : "#94A3B8"} />
+                      <BarRow key={d.key} label={d.key} value={d.pct} max={100} display={`${fmtPct(d.pct)} · ${d.count}t`} color={d.key === "Stop Loss" ? "rgb(var(--neg))" : d.key === "Take Profit" ? "rgb(var(--pos))" : "rgb(var(--mute))"} />
                     ))
                   )}
                 </Card>

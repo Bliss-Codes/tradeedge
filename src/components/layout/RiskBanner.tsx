@@ -23,8 +23,8 @@ function AccountRisk({ account }: { account: Account }) {
 
   const tone =
     r.level === "breach"
-      ? { border: "border-neg/40", bg: "bg-neg/10", text: "text-neg", bar: "#EF4444" }
-      : { border: "border-warn/40", bg: "bg-warn/10", text: "text-warn", bar: "#F59E0B" };
+      ? { border: "border-neg/40", bg: "bg-neg/10", text: "text-neg", bar: "rgb(var(--neg))" }
+      : { border: "border-warn/40", bg: "bg-warn/10", text: "text-warn", bar: "rgb(var(--warn))" };
 
   return (
     <div className={`rounded-2xl border ${tone.border} ${tone.bg} p-4`}>

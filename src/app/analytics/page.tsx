@@ -343,7 +343,7 @@ function HeadStat({
           {sup && <span className="ml-1 align-super text-[11px] font-normal text-mute">{sup}</span>}
         </span>
         {delta !== undefined && Number.isFinite(delta) && (
-          <span className={`text-xs ${delta >= 0 ? "text-pos" : "text-neg"}`}>
+          <span className={`whitespace-nowrap text-xs ${delta >= 0 ? "text-pos" : "text-neg"}`}>
             {delta >= 0 ? "▲" : "▼"} {Math.abs(delta).toFixed(2)}%
           </span>
         )}
@@ -728,7 +728,7 @@ export default function AnalyticsPage() {
         <div className="analytics-summary font-mono text-[11px] text-mute">{trades.length} trades in view</div>
       </div>
 
-      <div className="analytics-filter-shell flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+      <div className="analytics-filter-shell flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap lg:flex-wrap lg:overflow-visible">
         <div className="flex rounded-[10px] border border-edge p-0.5">
           {([
             ["live", "Live"],
@@ -814,7 +814,7 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Analytics sections" className="flex items-center gap-1 overflow-x-auto border-b border-edge">
+      <div role="tablist" aria-label="Analytics sections" className="flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-edge">
         {Object.keys(SECTIONS).map((sec) => {
           const on = SECTIONS[sec].includes(tab);
           return (
@@ -835,7 +835,7 @@ export default function AnalyticsPage() {
           tabs={SECTIONS[Object.keys(SECTIONS).find((k) => SECTIONS[k].includes(tab)) ?? "Overview"]}
           active={tab}
           onChange={setTab}
-          className="analytics-tabs flex-nowrap overflow-x-auto whitespace-nowrap"
+          className="analytics-tabs flex-nowrap overflow-x-auto overflow-y-hidden whitespace-nowrap"
         />
       )}
 
@@ -1106,7 +1106,7 @@ export default function AnalyticsPage() {
                 <div className="py-6 text-center text-sm text-mute">Mark trades as followed-plan to build this trend.</div>
               ) : (
                 adherenceWeekly.map((p) => (
-                  <BarRow key={p.label} label={p.label} value={p.value} max={100} display={`${p.value.toFixed(0)}% · ${p.total}t`} color={p.value >= 70 ? "#22C55E" : p.value >= 50 ? "#F59E0B" : "#EF4444"} />
+                  <BarRow key={p.label} label={p.label} value={p.value} max={100} display={`${p.value.toFixed(0)}% · ${p.total}t`} color={p.value >= 70 ? "rgb(var(--pos))" : p.value >= 50 ? "rgb(var(--warn))" : "rgb(var(--neg))"} />
                 ))
               )}
             </Card>
@@ -1116,7 +1116,7 @@ export default function AnalyticsPage() {
                 <div className="py-6 text-center text-sm text-mute">Mark trades as followed-plan to build this trend.</div>
               ) : (
                 adherenceMonthly.map((p) => (
-                  <BarRow key={p.label} label={p.label} value={p.value} max={100} display={`${p.value.toFixed(0)}% · ${p.total}t`} color={p.value >= 70 ? "#22C55E" : p.value >= 50 ? "#F59E0B" : "#EF4444"} />
+                  <BarRow key={p.label} label={p.label} value={p.value} max={100} display={`${p.value.toFixed(0)}% · ${p.total}t`} color={p.value >= 70 ? "rgb(var(--pos))" : p.value >= 50 ? "rgb(var(--warn))" : "rgb(var(--neg))"} />
                 ))
               )}
             </Card>
@@ -1157,7 +1157,7 @@ export default function AnalyticsPage() {
                         value={Math.abs(r.stats.netPnl)}
                         max={Math.max(...byField.map((x) => Math.abs(x.stats.netPnl)), 1)}
                         display={`${fmtMoney(r.stats.netPnl, currency)} · ${r.stats.total}t`}
-                        color={r.stats.netPnl >= 0 ? "#22C55E" : "#EF4444"}
+                        color={r.stats.netPnl >= 0 ? "rgb(var(--pos))" : "rgb(var(--neg))"}
                       />
                     ))}
                   </div>
@@ -1232,7 +1232,7 @@ export default function AnalyticsPage() {
               <Card>
                 <SectionTitle>Exit distribution</SectionTitle>
                 {exitDist.map((d) => (
-                  <BarRow key={d.key} label={d.key} value={d.pct} max={100} display={`${fmtPct(d.pct)} · ${d.count}t`} color={d.key === "Stop Loss" ? "#EF4444" : d.key === "Take Profit" ? "#22C55E" : "#94A3B8"} />
+                  <BarRow key={d.key} label={d.key} value={d.pct} max={100} display={`${fmtPct(d.pct)} · ${d.count}t`} color={d.key === "Stop Loss" ? "rgb(var(--neg))" : d.key === "Take Profit" ? "rgb(var(--pos))" : "rgb(var(--mute))"} />
                 ))}
               </Card>
             </>
@@ -1279,7 +1279,7 @@ export default function AnalyticsPage() {
                 value={Math.abs(r.stats.netPnl)}
                 max={Math.max(...bySession.map((x) => Math.abs(x.stats.netPnl)), 1)}
                 display={fmtMoney(r.stats.netPnl, currency)}
-                color={r.stats.netPnl >= 0 ? "#22C55E" : "#EF4444"}
+                color={r.stats.netPnl >= 0 ? "rgb(var(--pos))" : "rgb(var(--neg))"}
               />
             ))}
           </Card>
@@ -1341,7 +1341,7 @@ export default function AnalyticsPage() {
                   value={Math.abs(r.stats.avgRR)}
                   max={Math.max(...byGrade.map((x) => Math.abs(x.stats.avgRR)), 1)}
                   display={`${r.stats.avgRR.toFixed(2)}R`}
-                  color={r.stats.avgRR >= 0 ? "#A3E635" : "#EF4444"}
+                  color={r.stats.avgRR >= 0 ? "rgb(var(--accent))" : "rgb(var(--neg))"}
                 />
               ))}
             </Card>

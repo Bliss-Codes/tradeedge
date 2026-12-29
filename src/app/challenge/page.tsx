@@ -19,11 +19,11 @@ import { Gauge } from "@/components/charts/Primitives";
 // ── shared bits ───────────────────────────────────────────────────────
 
 const LEVEL_TONE: Record<ChallengeLevel, { label: string; chip: string; bar: string }> = {
-  passed: { label: "PASSED", chip: "bg-pos/15 text-pos", bar: "#22C55E" },
-  ok: { label: "ON TRACK", chip: "bg-pos/15 text-pos", bar: "#22C55E" },
-  warn: { label: "CAUTION", chip: "bg-warn/15 text-warn", bar: "#F59E0B" },
-  "daily-stop": { label: "DONE FOR TODAY", chip: "bg-warn/15 text-warn", bar: "#F59E0B" },
-  breached: { label: "BREACHED", chip: "bg-neg/15 text-neg", bar: "#EF4444" },
+  passed: { label: "PASSED", chip: "bg-pos/15 text-pos", bar: "rgb(var(--pos))" },
+  ok: { label: "ON TRACK", chip: "bg-pos/15 text-pos", bar: "rgb(var(--pos))" },
+  warn: { label: "CAUTION", chip: "bg-warn/15 text-warn", bar: "rgb(var(--warn))" },
+  "daily-stop": { label: "DONE FOR TODAY", chip: "bg-warn/15 text-warn", bar: "rgb(var(--warn))" },
+  breached: { label: "BREACHED", chip: "bg-neg/15 text-neg", bar: "rgb(var(--neg))" },
 };
 
 function Bar({ used, limit, color }: { used: number; limit: number; color: string }) {
@@ -239,7 +239,7 @@ function ChallengeCard({ account, state, onEdit, collapsed, onToggle }: { accoun
       {!funded && (
         <Card>
           <SectionTitle>Progress to target</SectionTitle>
-          <Limit label="Profit target" used={Math.max(0, state.netPnl)} limit={state.targetAmount} remaining={state.toTarget} color="#22C55E" ccy={ccy} />
+          <Limit label="Profit target" used={Math.max(0, state.netPnl)} limit={state.targetAmount} remaining={state.toTarget} color="rgb(var(--pos))" ccy={ccy} />
           <div className="mt-4">
             <Limit label={`Drawdown (${c.drawdownMode})`} used={state.ddUsed} limit={state.ddLimit} remaining={state.ddRemaining} color={tone.bar} ccy={ccy} />
           </div>

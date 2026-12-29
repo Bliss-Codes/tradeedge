@@ -28,6 +28,7 @@ const config: Config = {
         sans: ["var(--font-geist-sans)", "Inter", "system-ui", "sans-serif"],
         mono: ["var(--font-geist-sans)", "Inter", "system-ui", "sans-serif"],
       },
+      opacity: { 12: "0.12" },
       borderRadius: { xl2: "1.25rem" },
       boxShadow: { pop: "var(--shadow-pop)" },
     },

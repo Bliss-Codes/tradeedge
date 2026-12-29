@@ -88,7 +88,7 @@ export function PsychologyPanel({ trades, currency }: { trades: Trade[]; currenc
               value={Math.abs(r.stats.netPnl)}
               max={Math.max(...rows.map((x) => Math.abs(x.stats.netPnl)), 1)}
               display={fmtMoney(r.stats.netPnl, currency)}
-              color={r.stats.netPnl >= 0 ? "#22C55E" : "#EF4444"}
+              color={r.stats.netPnl >= 0 ? "rgb(var(--pos))" : "rgb(var(--neg))"}
             />
           ))}
         </div>

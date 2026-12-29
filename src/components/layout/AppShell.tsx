@@ -31,8 +31,8 @@ const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
   {
     heading: "Review",
     items: [
-      { href: "/reviews", label: "Reviews", icon: "M4 4h16v16H4z M9 9h6 M9 13h6 M9 17h4" },
-      { href: "/missed", label: "Missed Trades", icon: "M12 22a10 10 0 100-20 10 10 0 000 20z M8 12h8 M12 8v8" },
+      { href: "/reviews", label: "Reviews", icon: "M12 20h9 M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" },
+      { href: "/missed", label: "Missed Trades", icon: "M12 22a10 10 0 100-20 10 10 0 000 20z M4.9 4.9l14.2 14.2" },
     ],
   },
   {
@@ -42,6 +42,7 @@ const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
 ];
 /** Pages that draw their own PageHeader; every other page gets a consistent title from the shell. */
 const SELF_TITLED = new Set(["/", "/journal", "/analytics", "/accounts", "/missed", "/settings"]);
+const AUTH_PAGES = new Set(["/login", "/signup", "/forgot-password"]);
 const NAV = NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.heading })));
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
@@ -67,11 +68,17 @@ function SidebarProfile({ collapsed }: { collapsed: boolean }) {
   const presetAvatars = Array.from({ length: 20 }, (_, i) => `/avatars/avatar-${i + 1}.jpg`);
   const name = profile?.displayName?.trim() || user?.email?.split("@")[0] || "Trader";
 
-  const pickAvatar = (file: File | undefined) => {
-    if (!file || file.size > 512 * 1024) return; // keep the snapshot small
-    const reader = new FileReader();
-    reader.onload = () => setProfile({ avatarDataUrl: String(reader.result) });
-    reader.readAsDataURL(file);
+  // The avatar travels inside the login, which is sent with every request, so it has to stay tiny.
+  const pickAvatar = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const img = await createImageBitmap(file);
+      const side = Math.min(img.width, img.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 64;
+      canvas.getContext("2d")?.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 64, 64);
+      setProfile({ avatarDataUrl: canvas.toDataURL("image/jpeg", 0.75) });
+    } catch { /* not a picture the browser can read */ }
   };
 
   return (
@@ -109,9 +116,9 @@ function SidebarProfile({ collapsed }: { collapsed: boolean }) {
           {user?.email && <div className="truncate text-[11px] text-mute">{user.email}</div>}
         </div>
       )}
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { pickAvatar(e.target.files?.[0]); setPickerOpen(false); }} />
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickAvatar(e.target.files?.[0]); setPickerOpen(false); }} />
       {pickerOpen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={() => setPickerOpen(false)}>
+        <div className="theme-page fixed inset-0 !m-0 z-[80] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" onMouseDown={() => setPickerOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Choose your avatar" className="w-full max-w-[520px] overflow-hidden rounded-2xl border border-edge bg-card shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-edge px-5 py-4">
               <div>
@@ -148,6 +155,9 @@ function SidebarProfile({ collapsed }: { collapsed: boolean }) {
 /** Shared by the desktop sidebar and the mobile drawer. */
 function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void; showCollapse: boolean }) {
   const pathname = usePathname();
+  const cloud = useApp((s) => s.cloud);
+  const user = useApp((s) => s.user);
+  const signOut = useApp((s) => s.signOut);
   return (
     <>
       <div className={`flex h-14 shrink-0 items-center border-b border-edge ${collapsed ? "justify-center" : "justify-between px-4"}`}>
@@ -216,6 +226,17 @@ function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collap
         <SidebarProfile collapsed={collapsed} />
         <div className={`flex items-center ${collapsed ? "flex-col gap-2" : "justify-between"}`}>
           <ThemeToggle />
+          {cloud && user && (
+            <button
+              onClick={() => void signOut()}
+              className="flex h-9 items-center gap-2 rounded-[10px] px-2.5 text-[13px] text-sub transition-colors hover:bg-hover hover:text-ink"
+              title="Sign out"
+              aria-label="Sign out"
+            >
+              <Icon d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4 M16 17l5-5-5-5 M21 12H9" size={15} />
+              {!collapsed && "Sign out"}
+            </button>
+          )}
           {showCollapse && collapsed && (
             <button onClick={onToggle} className="rounded-md p-1.5 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Expand sidebar" title="Expand sidebar">
               <Icon d="M9 18l6-6-6-6" size={16} />
@@ -367,10 +388,12 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const cloud = useApp((s) => s.cloud);
   const authReady = useApp((s) => s.authReady);
   const user = useApp((s) => s.user);
-  const signOut = useApp((s) => s.signOut);
+  const recovering = useApp((s) => s.recovering);
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [shortcut, setShortcut] = useState("Ctrl K");
+  useEffect(() => { if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut("⌘K"); }, []);
 
   useEffect(() => {
     try { setCollapsed(localStorage.getItem("te.sidebar") === "collapsed"); } catch { /* storage blocked */ }
@@ -404,17 +427,26 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // Public read-only share pages render without the app shell or sign-in.
   if (pathname.startsWith("/share/")) return <div className="min-h-screen bg-bg text-ink">{children}</div>;
 
-  // Cloud mode, signed out → show the auth screen instead of the app.
-  if (cloud && authReady && !user) return <AuthScreen />;
+  // Cloud mode, signed out (or part-way through a password reset) → the sign-in
+  // screens instead of the app. Their own pages draw at once, without waiting for the check.
+  if (cloud && (recovering || (authReady ? !user : AUTH_PAGES.has(pathname)))) return <AuthScreen />;
+  if (cloud && !authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-bg" aria-busy="true" aria-label="Opening TradeEdge">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/web-app-manifest-192x192.png" alt="" className="loading-dot h-12 w-12 rounded-[14px]" />
+      </div>
+    );
+  }
 
   return (
-    <div className="app-shell min-h-screen bg-bg text-ink">
+    <div className="app-shell app-enter min-h-screen bg-bg text-ink">
       <aside className={`app-sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-edge lg:flex ${collapsed ? "w-[72px]" : "w-[240px]"}`}>
         <SidebarBody collapsed={collapsed} onToggle={toggleCollapsed} showCollapse />
       </aside>
 
       {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
+        <div className="fixed inset-0 !m-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
           <button className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} aria-label="Close navigation" />
           <aside className="app-sidebar mobile-drawer-enter relative flex h-full w-[264px] max-w-[85vw] flex-col border-r border-edge">
             <SidebarBody collapsed={false} onNavigate={() => setDrawer(false)} showCollapse={false} />
@@ -442,15 +474,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M21 21l-4-4" /></svg>
               Search
-              <kbd className="rounded border border-edge bg-surface px-1.5 text-[10px] text-mute">⌘K</kbd>
+              <kbd className="rounded border border-edge bg-surface px-1.5 text-[10px] text-mute">{shortcut}</kbd>
             </button>
             <AccountSelector />
             <div className="lg:hidden"><ThemeToggle /></div>
-            {cloud && user && (
-              <button onClick={() => void signOut()} className="hidden h-9 rounded-[10px] border border-edge bg-card px-3 text-[13px] text-mute transition-colors hover:text-ink sm:block">
-                Sign out
-              </button>
-            )}
           </div>
         </header>
         <main className="app-main mx-auto max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8">
@@ -465,7 +492,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               {current && !SELF_TITLED.has(current.href) && (
                 <h1 className="mb-5 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ink">{current.label}</h1>
               )}
-              {children}
+              <div key={pathname} className="page-enter">{children}</div>
             </>
           ) : (
             <div className="space-y-4" aria-busy="true" aria-label="Loading">

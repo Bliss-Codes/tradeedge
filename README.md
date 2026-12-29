@@ -60,6 +60,8 @@ TradeEdge runs in two modes, chosen automatically by environment variables. **No
 
 By default Supabase requires email confirmation for new sign-ups. For solo use you can turn that off under Authentication → Providers → Email → "Confirm email" (off) to sign in immediately.
 
+Sign-in lives at `/login`, `/signup` and `/forgot-password`. Confirmation and "forgot password" emails only reach people outside your Supabase team once you add your own sender (Authentication → Emails → SMTP Settings) and set the Site URL to your app's address.
+
 ### How it maps
 
 | App concept | Supabase |

@@ -6,7 +6,8 @@ import { create } from "zustand";
 import { Account, MissedTrade, Snapshot, Strategy, Trade, DayReview, EMPTY_SNAPSHOT, DEFAULT_TAGS, Profile, VIOLATIONS, EMOTIONS } from "@/lib/types";
 import { backend } from "@/lib/data/backend";
 import { buildSampleData } from "@/lib/data/sample";
-import { supabase, isSupabaseEnabled } from "@/lib/supabase/client";
+import { supabase, isSupabaseEnabled, authLink } from "@/lib/supabase/client";
+import { explainAuthError, type AuthProblem } from "@/lib/auth";
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -52,10 +53,21 @@ interface AppState extends Snapshot {
   cloud: boolean;
   authReady: boolean;
   user: AuthUser | null;
+  /** Arrived from a "reset password" email: ask for a new password before opening the journal. */
+  recovering: boolean;
+  /** An emailed link was used twice or ran out. */
+  linkFailed: boolean;
 
   initAuth: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<string | null>;
-  signUp: (email: string, password: string) => Promise<string | null>;
+  signIn: (email: string, password: string) => Promise<AuthProblem | null>;
+  /** needsConfirm: the account exists but its email link has to be opened first. */
+  signUp: (name: string, email: string, password: string) => Promise<{ problem: AuthProblem | null; needsConfirm?: boolean }>;
+  resendConfirmation: (email: string) => Promise<AuthProblem | null>;
+  requestPasswordReset: (email: string) => Promise<AuthProblem | null>;
+  /** Finishes a reset. */
+  setNewPassword: (password: string) => Promise<AuthProblem | null>;
+  /** Changes the password of someone already signed in, who proves it with the current one. */
+  changePassword: (current: string, next: string) => Promise<AuthProblem | null>;
   signOut: () => Promise<void>;
 
   hydrate: () => Promise<void>;
@@ -115,6 +127,8 @@ function reportSync(p: Promise<unknown>) {
   });
 }
 
+let authStarted = false;
+
 export const useApp = create<AppState>((set, get) => ({
   ...EMPTY_SNAPSHOT,
   hydrated: false,
@@ -126,40 +140,77 @@ export const useApp = create<AppState>((set, get) => ({
   cloud: isSupabaseEnabled,
   authReady: !isSupabaseEnabled,
   user: null,
+  recovering: false,
+  linkFailed: false,
 
   initAuth: async () => {
     if (!isSupabaseEnabled || !supabase) {
       set({ authReady: true });
       return;
     }
-    const { data } = await supabase.auth.getUser();
-    set({
-      user: data.user ? { id: data.user.id, email: data.user.email ?? null } : null,
-      authReady: true,
-    });
-    supabase.auth.onAuthStateChange((_event, session) => {
+    if (authStarted) return;
+    authStarted = true;
+    if (authLink.failed) {
+      set({ linkFailed: true });
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+    // The first event carries the session saved in this browser (or none), so the
+    // sign-in page never waits on the network. AppShell loads the journal.
+    supabase.auth.onAuthStateChange((event, session) => {
       const u = session?.user ? { id: session.user.id, email: session.user.email ?? null } : null;
       const had = get().user?.id;
-      set({ user: u });
-      if (u && u.id !== had) {
-        set({ hydrated: false });
-        void get().hydrate();
-      }
       if (!u) {
-        set({ ...EMPTY_SNAPSHOT, selectedAccountId: "all", hydrated: false });
+        set({ ...EMPTY_SNAPSHOT, selectedAccountId: "all", hydrated: false, user: null, recovering: false, authReady: true });
+        return;
       }
+      if (u.id !== had) set({ ...EMPTY_SNAPSHOT, selectedAccountId: "all", hydrated: false });
+      set({ user: u, authReady: true });
+      if (event === "PASSWORD_RECOVERY" || (event === "INITIAL_SESSION" && authLink.recovery)) set({ recovering: true });
     });
   },
 
   signIn: async (email, password) => {
-    if (!supabase) return "Supabase is not configured.";
+    if (!supabase) return explainAuthError(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return error ? error.message : null;
+    return error ? explainAuthError(error) : null;
   },
-  signUp: async (email, password) => {
-    if (!supabase) return "Supabase is not configured.";
-    const { error } = await supabase.auth.signUp({ email, password });
-    return error ? error.message : null;
+  signUp: async (name, email, password) => {
+    if (!supabase) return { problem: explainAuthError(null) };
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { tradeedge_profile: { displayName: name } }, emailRedirectTo: window.location.origin },
+    });
+    if (error) return { problem: explainAuthError(error) };
+    return { problem: null, needsConfirm: !data.session };
+  },
+  resendConfirmation: async (email) => {
+    if (!supabase) return explainAuthError(null);
+    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: window.location.origin } });
+    return error ? explainAuthError(error) : null;
+  },
+  requestPasswordReset: async (email) => {
+    if (!supabase) return explainAuthError(null);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    return error ? explainAuthError(error) : null;
+  },
+  setNewPassword: async (password) => {
+    if (!supabase) return explainAuthError(null);
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) return explainAuthError(error);
+    set({ recovering: false });
+    return null;
+  },
+  changePassword: async (current, next) => {
+    const email = get().user?.email;
+    if (!supabase || !email) return explainAuthError(null);
+    const check = await supabase.auth.signInWithPassword({ email, password: current });
+    if (check.error) {
+      const p = explainAuthError(check.error);
+      return check.error.code === "invalid_credentials" ? { message: "That isn't your current password." } : p;
+    }
+    const { error } = await supabase.auth.updateUser({ password: next });
+    return error ? explainAuthError(error) : null;
   },
   signOut: async () => {
     if (supabase) await supabase.auth.signOut();
@@ -330,8 +381,9 @@ export const useApp = create<AppState>((set, get) => ({
     const existing = get().customViolations ?? [];
     if (existing.includes(clean) || (VIOLATIONS as readonly string[]).includes(clean)) return;
     const next = [...existing, clean];
-    set({ customViolations: next });
-    reportSync(backend.setProfile({ ...(get().profile ?? {}), customViolations: next }));
+    const profile = { ...(get().profile ?? {}), customViolations: next };
+    set({ customViolations: next, profile });
+    reportSync(backend.setProfile(profile));
   },
 
   addCustomEmotion: (v) => {
@@ -340,8 +392,9 @@ export const useApp = create<AppState>((set, get) => ({
     const existing = get().customEmotions ?? [];
     if (existing.includes(clean) || (EMOTIONS as readonly string[]).includes(clean)) return;
     const next = [...existing, clean];
-    set({ customEmotions: next });
-    reportSync(backend.setProfile({ ...(get().profile ?? {}), customEmotions: next }));
+    const profile = { ...(get().profile ?? {}), customEmotions: next };
+    set({ customEmotions: next, profile });
+    reportSync(backend.setProfile(profile));
   },
 
   addCustomMissedReason: (v) => {
@@ -372,13 +425,14 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   restoreBackup: (snap) => {
-    const full = { ...EMPTY_SNAPSHOT, ...snap };
+    const full = { ...EMPTY_SNAPSHOT, profile: get().profile, ...snap };
     set({ ...full, selectedAccountId: "all" });
     reportSync(backend.replaceAll(full));
   },
 
   clearAll: async () => {
-    set({ ...EMPTY_SNAPSHOT, selectedAccountId: "all" });
+    // Signed in, the name and avatar belong to the login, not to the journal being cleared.
+    set({ ...EMPTY_SNAPSHOT, ...(get().cloud ? { profile: get().profile } : {}), selectedAccountId: "all" });
     await backend.clearAll();
   },
 }));

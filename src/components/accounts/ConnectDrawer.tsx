@@ -190,7 +190,7 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
   const title = view === "choose" ? "Add account" : view === "file" ? "Import MT5 history" : "Auto-sync with an EA";
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 !m-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
       <button className="absolute inset-0 bg-black/60" onClick={onClose} aria-label="Close" />
       <aside className="relative flex h-full w-full max-w-md flex-col border-l border-edge bg-card shadow-2xl">
         <div className="flex items-center justify-between border-b border-edge px-5 py-4">

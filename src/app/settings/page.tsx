@@ -7,6 +7,7 @@ import { clearImages } from "@/lib/data/images";
 import { Button, Card, Field, Input, Modal, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
 import { Snapshot } from "@/lib/types";
 import { MentorShare } from "@/components/settings/MentorShare";
+import { LoginSettings } from "@/components/settings/LoginSettings";
 import { AiAccess } from "@/components/settings/AiAccess";
 
 function ThemeChoice() {
@@ -71,6 +72,7 @@ export default function SettingsPage() {
               </Field>
               <p className="mt-2 text-[12px] text-mute">Shown in the sidebar and in your dashboard greeting. Change your avatar by clicking it in the sidebar.</p>
             </Card>
+            <LoginSettings />
             <Card>
               <SectionTitle>Appearance</SectionTitle>
               <ThemeChoice />

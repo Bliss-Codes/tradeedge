@@ -22,40 +22,64 @@
   --edge: 38 45 53;
   --ink: 241 244 242;
   --sub: 162 170 167;
-  --mute: 115 125 121;
-  --faint: 80 89 84;
+  --mute: 136 147 142;
+  --faint: 100 110 105;
   --accent: 163 230 53;
   --accent2: 120 184 42;
   --on-accent: 10 12 15;
   --pos: 34 197 94;
-  --neg: 239 83 80;
+  --neg: 244 104 100;
   --warn: 245 165 36;
   --info: 96 165 250;
   --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+  --shadow-card: none;
   color-scheme: dark;
 }
 
-:root[data-theme="light"] {
-  --bg: 243 245 243;
-  --side: 248 250 248;
-  --surface: 246 248 246;
+:root[data-theme="light"], :root[data-theme="light"] .theme-page {
+  --bg: 236 243 231;
+  --side: 255 255 255;
+  --surface: 244 249 240;
   --card: 255 255 255;
   --raised: 255 255 255;
-  --hover: 238 242 238;
-  --edge: 226 232 227;
-  --ink: 23 33 27;
-  --sub: 101 113 104;
-  --mute: 146 155 148;
-  --faint: 181 189 183;
-  --accent: 76 140 24;
-  --accent2: 63 117 20;
+  --hover: 230 240 223;
+  --edge: 210 222 204;
+  --ink: 15 26 19;
+  --sub: 70 84 75;
+  --mute: 97 111 102;
+  --faint: 138 150 141;
+  --accent: 60 118 16;
+  --accent2: 47 95 13;
   --on-accent: 255 255 255;
-  --pos: 22 163 74;
-  --neg: 220 69 69;
-  --warn: 201 123 6;
-  --info: 37 99 235;
-  --shadow-pop: 0 16px 40px -14px rgba(23, 33, 27, 0.25);
+  --pos: 12 114 53;
+  --neg: 188 38 38;
+  --warn: 146 80 2;
+  --info: 29 88 214;
+  --shadow-pop: 0 24px 56px -18px rgba(15, 26, 19, 0.32);
+  --shadow-card: 0 1px 2px rgba(15, 26, 19, 0.05), 0 6px 16px -10px rgba(15, 26, 19, 0.10);
   color-scheme: light;
+}
+
+/* Light theme: the navigation is a deep green pane, the same green as the
+   sign-in page. It only swaps the colour tokens, so everything inside follows. */
+:root[data-theme="light"] .app-sidebar {
+  --side: 11 46 27;
+  --bg: 8 36 21;
+  --surface: 18 58 36;
+  --card: 18 58 36;
+  --raised: 26 72 46;
+  --hover: 28 74 47;
+  --edge: 34 78 53;
+  --ink: 243 250 240;
+  --sub: 190 211 196;
+  --mute: 158 186 168;
+  --faint: 126 158 138;
+  --accent: 190 242 60;
+  --accent2: 163 230 53;
+  --on-accent: 10 30 16;
+  --info: 147 197 253;
+  color: rgb(var(--ink));
+  color-scheme: dark;
 }
 
 @layer base {
@@ -75,6 +99,13 @@
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
   /* Native dropdown popups follow the theme instead of the OS default. */
+  select {
+    appearance: none; cursor: pointer; padding-right: 30px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%237b8a80' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5l3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 11px center;
+  }
+  input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; accent-color: rgb(var(--accent)); vertical-align: middle; cursor: pointer; }
+  h1, h2, h3 { text-wrap: balance; }
   select option, select optgroup { background-color: rgb(var(--card)); color: rgb(var(--ink)); }
 }
 
@@ -82,8 +113,8 @@
 .font-mono, .num, table td, table th { font-variant-numeric: tabular-nums; }
 .font-mono { letter-spacing: -0.01em; }
 
-/* Cards: flat surface, hairline border. No glow, no sheen. */
-.premium-card { box-shadow: none; }
+/* Cards: hairline border, plus a soft lift in the light theme only. */
+.premium-card { box-shadow: var(--shadow-card); }
 .card-interactive { transition: border-color .15s ease, background-color .15s ease; }
 .card-interactive:hover { border-color: rgb(var(--faint)); background-color: rgb(var(--raised)); }
 
@@ -109,8 +140,14 @@
 }
 .te-table tbody td { padding: 0 12px; height: 44px; border-bottom: 1px solid rgb(var(--edge) / .6); white-space: nowrap; }
 .te-table tbody tr { transition: background-color .12s ease; }
+:root[data-theme="light"] .te-table thead th { background: rgb(var(--hover)); color: rgb(var(--sub)); }
 .te-table tbody tr:hover { background: rgb(var(--hover) / .6); }
 .te-table tbody tr:last-child td { border-bottom: 0; }
+/* Row buttons stay quiet until the row is pointed at or reached by keyboard. */
+@media (hover: hover) {
+  .te-table .row-actions { opacity: .35; transition: opacity .12s ease; }
+  .te-table tr:hover .row-actions, .te-table .row-actions:focus-within { opacity: 1; }
+}
 .te-table .num-col { text-align: right; }
 
 /* Skeletons / loading */
@@ -118,6 +155,17 @@
 @keyframes te-shimmer { to { background-position: -200% 0; } }
 .loading-dot { animation: te-pulse 1.2s ease-in-out infinite; }
 @keyframes te-pulse { 0%,100% { opacity:.35; transform:scale(.85) } 50% { opacity:1; transform:scale(1) } }
+
+/* The chosen tab carries the brand green in the light theme. */
+:root[data-theme="light"] .tab-on { background: rgb(var(--accent)); color: rgb(var(--on-accent)); --tw-ring-color: transparent; }
+
+/* Motion: pages fade in, dialogs rise. "backwards" so nothing is left behind once it ends. */
+.page-enter { animation: te-fade .24s ease-out backwards; }
+.modal-enter { animation: te-fade .16s ease-out backwards; }
+.modal-enter > * { animation: te-rise .26s cubic-bezier(.2, .7, .2, 1) backwards; }
+.stagger { animation: te-rise .4s cubic-bezier(.2, .7, .2, 1) backwards; }
+.press { transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .12s ease; }
+.press:active:not(:disabled) { transform: scale(.97); }
 
 /* Inputs share one height and focus treatment */
 input, select, textarea { transition: border-color .12s ease, box-shadow .12s ease; }
@@ -139,3 +187,44 @@ input, select, textarea { transition: border-color .12s ease, box-shadow .12s ea
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ── Sign-in pages ───────────────────────────────────────────────────────── */
+.auth-stage {
+  color-scheme: dark;
+  background:
+    radial-gradient(90% 55% at 100% 108%, #2f5f12 0%, rgba(30, 74, 18, .55) 42%, transparent 72%),
+    linear-gradient(160deg, #0b2a14 0%, #04140f 46%, #03100c 100%);
+}
+.auth-input { transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+.auth-input:focus { outline: none; border-color: rgb(var(--accent)); box-shadow: 0 0 0 4px rgb(var(--accent) / .16); background: rgb(var(--card)); }
+.auth-input[aria-invalid]:focus { border-color: rgb(var(--neg)); box-shadow: 0 0 0 4px rgb(var(--neg) / .16); }
+.auth-pill { background: rgb(var(--hover)); box-shadow: 0 1px 3px rgba(0, 0, 0, .16); transition: transform .32s cubic-bezier(.3, 1.3, .5, 1); }
+.auth-submit { transition: transform .15s ease, filter .15s ease; }
+.auth-submit:hover:not(:disabled) { filter: brightness(1.06); }
+.auth-submit:active:not(:disabled) { transform: scale(.985); }
+.auth-slash { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .2s ease; }
+.auth-slash[data-on] { stroke-dashoffset: 0; }
+.auth-view { animation: te-rise .36s cubic-bezier(.2, .7, .2, 1) both; }
+.auth-note { animation: te-rise .22s ease-out both; }
+.auth-shake { animation: te-shake .34s ease both; }
+.auth-mail > * { stroke-dasharray: 1; animation: te-draw .7s ease-out both; }
+.auth-mail > :last-child { animation-delay: .45s; }
+.app-enter { animation: te-fade .3s ease-out both; }
+@keyframes te-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes te-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes te-shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } 100% { transform: none; } }
+@keyframes te-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+:root[data-theme="light"] .auth-pill { background: rgb(var(--card)); }
+
+/* The example trades on the sign-in page */
+.reel-candle { transform-box: fill-box; transform-origin: 50% 100%; animation: te-candle .34s cubic-bezier(.2, .9, .3, 1.2) both; }
+.reel-grow { transform-box: fill-box; transform-origin: 0 50%; animation: te-grow .7s cubic-bezier(.2, .7, .2, 1) both; }
+.reel-line { stroke-dasharray: 1; animation: te-draw .7s cubic-bezier(.2, .7, .2, 1) both; }
+.reel-fade { animation: te-fade .4s ease-out both; }
+.reel-ring { transform-box: fill-box; transform-origin: center; animation: te-ring .6s cubic-bezier(.2, .8, .3, 1) both; }
+.reel-row { animation: te-rise .45s cubic-bezier(.2, .7, .2, 1) both; }
+.reel-still * { animation: none; }
+@keyframes te-candle { from { opacity: 0; transform: scaleY(.2); } to { opacity: 1; transform: none; } }
+@keyframes te-grow { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes te-ring { from { opacity: 0; transform: scale(2.6); } to { opacity: 1; transform: none; } }
