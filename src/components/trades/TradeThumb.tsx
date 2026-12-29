@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useImageUrl } from "@/components/trades/Images";
 import { useTradeChart } from "@/components/trades/TradeChart";
-import { fmtTradeR } from "@/lib/metrics";
 import { priceToR, type Bar } from "@/lib/tradeChart";
 import type { Trade } from "@/lib/types";
 
@@ -94,7 +93,6 @@ export function TradeThumb({ trade }: { trade: Trade }) {
           <span className="absolute bottom-3 left-3 w-14 text-[11px] leading-tight text-mute">No screenshot</span>
         </>
       )}
-      <span className="tip absolute left-3 top-3 rounded-lg px-2 py-0.5 font-mono text-[12px] font-semibold">{fmtTradeR(trade)}</span>
     </div>
   );
 }

@@ -57,6 +57,13 @@ function CopiesBadge({ n }: { n?: number }) {
   );
 }
 
+/** The R result as a coloured chip, so a good or bad trade reads at a glance. */
+function RChip({ trade }: { trade: Trade }) {
+  if (trade.rrUnknown) return <span title="No stop loss logged, so R can't be worked out" className="rounded-md bg-hover px-2 py-0.5 text-[12px] font-medium text-mute">No R</span>;
+  const tone = trade.rr > 0 ? "bg-pos/15 text-pos" : trade.rr < 0 ? "bg-neg/15 text-neg" : "bg-edge text-sub";
+  return <span className={`rounded-md px-2 py-0.5 font-mono text-[13px] font-bold ${tone}`}>{fmtTradeR(trade)}</span>;
+}
+
 function GalleryCard({ trade, copies, setup, onOpen }: { trade: Trade; copies?: number; setup?: string; onOpen: () => void }) {
   const long = trade.direction === "long";
   return (
@@ -68,12 +75,13 @@ function GalleryCard({ trade, copies, setup, onOpen }: { trade: Trade; copies?: 
             {trade.pair}
             <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${long ? "bg-long/12 text-long" : "bg-short/12 text-short"}`}>{long ? "Long" : "Short"}</span>
           </span>
-          <span className={`font-mono text-[14px] font-semibold ${signColor(trade.pnl)}`}>{trade.pnl !== 0 ? fmtMoney(trade.pnl) : "—"}</span>
+          <span className={`font-mono text-[15px] font-semibold ${signColor(trade.pnl)}`}>{trade.pnl !== 0 ? fmtMoney(trade.pnl) : "—"}</span>
         </div>
         <div className="flex items-center justify-between gap-2 text-[12px] text-mute">
-          <span className="truncate">{fmtDate(trade.date)}{setup ? `, ${setup}` : ""}</span>
-          <OutcomePill rr={trade.rr} pnl={trade.pnl} />
+          <span className="truncate">{fmtDate(trade.date)}</span>
+          <span className="flex shrink-0 items-center gap-1.5"><RChip trade={trade} /><OutcomePill rr={trade.rr} pnl={trade.pnl} /></span>
         </div>
+        {setup && <div className="truncate text-[12px] text-sub">{setup}</div>}
         {(trade.needsReview || (copies ?? 0) > 1 || trade.tags.length > 0) && (
           <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
             {trade.needsReview && <Badge tone="warn">Review</Badge>}
