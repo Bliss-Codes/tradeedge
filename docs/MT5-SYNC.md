@@ -1,6 +1,6 @@
 # MT5 auto-sync: easy setup (recommended)
 
-1. One time, in Vercel → Settings → Environment Variables: add `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Settings → API → service_role) and redeploy. In Supabase SQL editor run `supabase/20261104_mt5_links.sql` and `supabase/20261227_trade_charts.sql` (the second one stores the charts).
+1. One time, in Vercel → Settings → Environment Variables: add `SUPABASE_SERVICE_ROLE_KEY` (Supabase → Settings → API → service_role) and redeploy. If your database was created before December 2026, also run `supabase/20261104_mt5_links.sql` and `supabase/20261227_trade_charts.sql` in the Supabase SQL editor. New databases already have both.
 2. In TradeEdge open **Accounts → Add account → Connect MetaTrader 5**, pick the account, and **download the EA**. It already contains your site address and a private link for that account, so there is nothing to type.
 3. Put it in MT5 (File → Open Data Folder → MQL5/Experts), compile in MetaEditor (F7), allow your site under Tools → Options → Expert Advisors → Allow WebRequest, drag it on any chart, and turn on Algo Trading.
 4. The drawer turns green ("Connected") within a minute. The Accounts table shows live status, MT5 login, balance and last update.
@@ -24,7 +24,7 @@ Vercel → your project → Settings → Environment Variables → add:
 Then **Redeploy** (Deployments → ⋯ → Redeploy) so the vars take effect.
 
 ## 2. Install the EA in MT5
-1. In MT5: **File → Open Data Folder** → `MQL5/Experts/` → copy `TradeEdgeSync.mq5` there.
+1. In MT5: **File → Open Data Folder** → `MQL5/Experts/` → copy `public/TradeEdgeSync.mq5` there.
 2. In MT5: **Tools → MetaQuotes Language Editor** (F4) → open the file → **Compile** (F7). Zero errors expected.
 3. Back in MT5: **Tools → Options → Expert Advisors** → tick **Allow WebRequest for listed URL** and add your site, e.g. `https://your-app.vercel.app`.
 

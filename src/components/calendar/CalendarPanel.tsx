@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useApp, useVisibleTrades, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
+import { useApp, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
 import { Trade } from "@/lib/types";
-import { computeStats, fmtPct, fmtR, fmtMoney, signColor, fmtTradeR } from "@/lib/metrics";
+import { computeStats, fmtPct, fmtMoney, signColor, fmtTradeR } from "@/lib/metrics";
 import { Button, Card, Modal, OutcomePill, Tabs } from "@/components/ui/primitives";
 import { TradeDetail } from "@/components/trades/TradeDetail";
 import { DayReviewModal } from "@/components/trades/DayReviewModal";

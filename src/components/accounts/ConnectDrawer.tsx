@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useApp, uid } from "@/stores/useApp";
 import { Account, ACCOUNT_TYPES, AccountType } from "@/lib/types";
-import { tradesFromCSV, download } from "@/lib/csv";
+import { download } from "@/lib/csv";
 import { supabase } from "@/lib/supabase/client";
 import { Button, Field, Input, NumberInput, Select } from "@/components/ui/primitives";
 import { useMt5Links, linkState } from "@/lib/useMt5Links";
@@ -55,7 +55,6 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
 }) {
   const accounts = useApp((s) => s.accounts).filter((a) => !a.archived);
   const addAccount = useApp((s) => s.addAccount);
-  const importTrades = useApp((s) => s.importTrades);
   const { links, refresh, available, error } = useMt5Links(4000);
 
   const [view, setView] = useState<View>(initialView ?? (initialAccountId ? "mt5" : "choose"));
@@ -63,7 +62,6 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("Funded");
   const [balance, setBalance] = useState<number | undefined>(undefined);
-  const [startDate, setStartDate] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [linkedAccountId, setLinkedAccountId] = useState<string | null>(null);
@@ -122,21 +120,6 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
     </div>
   );
 
-  const doImport = async (file: File | undefined) => {
-    setMsg(null);
-    if (!file) { setMsg("Choose a CSV file first."); return; }
-    const accountId = resolveAccount();
-    if (!accountId) return;
-    setBusy(true);
-    try {
-      const { trades, errors } = tradesFromCSV(await file.text(), accountId, "live");
-      const kept = startDate ? trades.filter((t) => t.date.slice(0, 10) >= startDate) : trades;
-      if (kept.length) importTrades(kept);
-      setMsg(`Imported ${kept.length} trade${kept.length === 1 ? "" : "s"}${trades.length !== kept.length ? ` (${trades.length - kept.length} before the start date skipped)` : ""}.${errors.length ? ` ${errors.length} row(s) skipped: ${errors.slice(0, 2).join("; ")}` : ""}`);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const startMt5 = async () => {
     setMsg(null);

@@ -313,11 +313,6 @@ export function planCheck(t: Trade): PlanCheck {
   return { status: "followed", reasons };
 }
 
-/** True only when the plan was demonstrably followed. Unjudged trades return false. */
-export function followedRules(t: Trade): boolean {
-  return planCheck(t).status === "followed";
-}
-
 /** % of judged trades that followed the plan. Imports awaiting review are left out until reviewed. */
 export function ruleAdherence(trades: Trade[]): number {
   let followed = 0,
@@ -867,31 +862,6 @@ export function filterByMoneyScope(trades: Trade[], accounts: Account[], scope: 
   const byId = new Map(accounts.map((a) => [a.id, a]));
   const wantReal = scope === "Real money";
   return trades.filter((t) => isRealMoneyAccount(byId.get(t.accountId)) === wantReal);
-}
-
-export interface MoneySplit {
-  realPnl: number;
-  realTrades: number;
-  challengePnl: number;
-  challengeTrades: number;
-  /** Real P&L after the profit split — what actually reaches you. */
-  payoutEstimate: number;
-}
-
-export function moneySplit(trades: Trade[], accounts: Account[], profitSplitPct = 80): MoneySplit {
-  const byId = new Map(accounts.map((a) => [a.id, a]));
-  let realPnl = 0, realTrades = 0, challengePnl = 0, challengeTrades = 0;
-  for (const t of trades) {
-    if (isRealMoneyAccount(byId.get(t.accountId))) { realPnl += t.pnl; realTrades++; }
-    else { challengePnl += t.pnl; challengeTrades++; }
-  }
-  return {
-    realPnl,
-    realTrades,
-    challengePnl,
-    challengeTrades,
-    payoutEstimate: realPnl > 0 ? realPnl * (profitSplitPct / 100) : realPnl,
-  };
 }
 
 /* ── Process vs outcome quadrants ──────────────────────────────────────

@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useApp } from "@/stores/useApp";
 import { tradesFromCSV } from "@/lib/csv";
 import { TradeType } from "@/lib/types";
-import { computeStats, equityCurve, fmtPF, fmtPct, fmtR, fmtMoney, signColor } from "@/lib/metrics";
+import { computeStats, equityCurve, fmtPF, fmtPct, fmtMoney, signColor } from "@/lib/metrics";
 import { Button, Card, Field, Modal, SectionTitle, Select } from "@/components/ui/primitives";
 import { EquityCurve } from "@/components/charts/EquityCurve";
 import { TradeModal } from "@/components/trades/TradeModal";

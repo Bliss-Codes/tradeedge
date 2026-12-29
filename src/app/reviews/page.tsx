@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useVisibleTrades, useIdeaTrades, useApp, uid, useDisplayCurrency } from "@/stores/useApp";
+import { useIdeaTrades, useApp, uid, useDisplayCurrency } from "@/stores/useApp";
 import { Trade, DayReview } from "@/lib/types";
 import {
   computeStats,

@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState, useRef, useEffect } from "react";
-import { useApp, useVisibleTrades, useIdeaTrades, uid, useDisplayCurrency } from "@/stores/useApp";
+import { useApp, useIdeaTrades, uid, useDisplayCurrency } from "@/stores/useApp";
 import { Strategy, CustomFieldDef, FieldType } from "@/lib/types";
-import { computeStats, fmtPF, fmtPct, fmtR, fmtMoney, signColor } from "@/lib/metrics";
+import { computeStats, fmtPF, fmtPct, fmtMoney, signColor } from "@/lib/metrics";
 import { Button, Card, EmptyState, Field, Input, Modal, Select, TagChip, Textarea } from "@/components/ui/primitives";
 import { Sparkline } from "@/components/charts/Primitives";
 import { useAllTags } from "@/stores/useApp";

@@ -6,7 +6,7 @@ import { useApp, useVisibleTrades, useAllTags, uid } from "@/stores/useApp";
 import { Trade, SESSIONS, outcomeOf } from "@/lib/types";
 import { fmtDate, fmtMoney, fmtPct, fmtR, signColor, fmtTradeR, ideaGroupSizes, ideaKeys, mergeIdea, computeStats, planCheck } from "@/lib/metrics";
 import Link from "next/link";
-import { Badge, Button, Card, EmptyState, Input, Kpi, Modal, OutcomePill, PageHeader, Select, TagChip, Tabs } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Input, Kpi, Modal, OutcomePill, PageHeader, Select, Tabs } from "@/components/ui/primitives";
 import { TradeModal } from "@/components/trades/TradeModal";
 import { MissedPanel } from "@/components/trades/MissedPanel";
 import { TradeDetail } from "@/components/trades/TradeDetail";

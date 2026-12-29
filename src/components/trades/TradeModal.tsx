@@ -26,8 +26,6 @@ import { fieldIndex, impliedDirection, invalidSetupFields, setupQuality } from "
 import { computePosition } from "@/lib/position";
 import { computeChallengeState } from "@/lib/challenge";
 
-const num = (v: string) => (v.trim() === "" ? undefined : parseFloat(v));
-const str = (v?: number) => (v === undefined || v === null || Number.isNaN(v) ? "" : String(v));
 
 function StrategyFieldInput({
   def,

@@ -1,3 +1,17 @@
-node_modules
-.next
-out
+# Dependencies
+node_modules/
+
+# Build output
+.next/
+out/
+*.tsbuildinfo
+
+# Secrets: keys belong in the host's settings, never in the repository
+.env
+.env.*
+!.env.local.example
+
+# Local files
+.vercel/
+.DS_Store
+*.log

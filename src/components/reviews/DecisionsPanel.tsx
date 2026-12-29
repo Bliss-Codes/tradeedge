@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useApp, useVisibleTrades } from "@/stores/useApp";
+import { useVisibleTrades } from "@/stores/useApp";
 import { Trade } from "@/lib/types";
 import { isoWeekKey, planCheck, PLAN_BREAKS } from "@/lib/metrics";
 import { Card, EmptyState, SectionTitle, Tabs } from "@/components/ui/primitives";

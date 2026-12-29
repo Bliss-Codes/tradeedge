@@ -17,10 +17,8 @@ import {
   tagCombos,
   executionSummary,
   executionFindings,
-  ruleAdherence,
   adherenceDetail,
   quadrantOf,
-  TradeType,
   adherenceTrend,
   statsByHour,
   distribution,
@@ -699,8 +697,6 @@ export default function AnalyticsPage() {
   );
   const byHour = useMemo(() => statsByHour(trades), [trades]);
   const exitDist = useMemo(() => distribution(trades, (t) => t.exitReason), [trades]);
-  const adh = useMemo(() => adherenceDetail(trades), [trades]);
-  const adherence = adh.pct;
   const adherenceWeekly = useMemo(() => adherenceTrend(trades, "week", 10), [trades]);
   const adherenceMonthly = useMemo(() => adherenceTrend(trades, "month", 6), [trades]);
 

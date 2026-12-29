@@ -107,52 +107,6 @@ export function WinnersLosers({ trades, currency = "USD" }: { trades: Trade[]; c
 }
 
 /**
- * Expectancy as a tug-of-war: average win pulling right, average loss pulling
- * left, sized by their contribution. Shows not just THAT you're positive but
- * WHY — big winners, or few losses.
- */
-export function ExpectancyBar({ trades, currency = "USD" }: { trades: Trade[]; currency?: string }) {
-  const m = useMemo(() => {
-    const wins = trades.filter((t) => outcomeOf(t) === "win");
-    const losses = trades.filter((t) => outcomeOf(t) === "loss");
-    const n = trades.length || 1;
-    const avgWin = wins.length ? wins.reduce((s, t) => s + t.pnl, 0) / wins.length : 0;
-    const avgLoss = losses.length ? losses.reduce((s, t) => s + t.pnl, 0) / losses.length : 0;
-    const winRate = wins.length / n;
-    const expectancy = winRate * avgWin + (1 - winRate) * avgLoss;
-    const pull = Math.abs(winRate * avgWin) + Math.abs((1 - winRate) * avgLoss) || 1;
-    return {
-      avgWin,
-      avgLoss,
-      expectancy,
-      winPct: (Math.abs(winRate * avgWin) / pull) * 100,
-      lossPct: (Math.abs((1 - winRate) * avgLoss) / pull) * 100,
-    };
-  }, [trades]);
-
-  if (trades.length === 0) return null;
-
-  return (
-    <div>
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-mute">Expectancy per trade</span>
-        <span className={`font-mono text-xl font-semibold ${m.expectancy >= 0 ? "text-pos" : "text-neg"}`}>
-          {fmtMoney(m.expectancy, currency)}
-        </span>
-      </div>
-      <div className="mt-2.5 flex h-3 overflow-hidden rounded-full bg-surface">
-        <div className="transition-all" style={{ width: `${m.winPct}%`, background: "linear-gradient(90deg, rgb(var(--pos)/0.55), rgb(var(--pos)))" }} />
-        <div className="transition-all" style={{ width: `${m.lossPct}%`, background: "linear-gradient(90deg, rgb(var(--neg)), rgb(var(--neg)/0.55))" }} />
-      </div>
-      <div className="mt-1.5 flex justify-between text-[11px]">
-        <span className="text-pos">avg win {fmtMoney(m.avgWin, currency)}</span>
-        <span className="text-neg">avg loss {fmtMoney(m.avgLoss, currency)}</span>
-      </div>
-    </div>
-  );
-}
-
-/**
  * Concentric rings comparing one metric across two groups (long vs short).
  * Reads faster than two separate donuts because the comparison is radial.
  */

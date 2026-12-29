@@ -3,10 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
-import { computeStats, equityCurve, dailyPnl, statsByGroup, fmtPF, fmtPct, fmtR, fmtMoney, fmtDate, signColor, fmtTradeR, isoWeekKey, adherenceDetail, type Stats } from "@/lib/metrics";
+import { computeStats, equityCurve, dailyPnl, fmtPF, fmtPct, fmtR, fmtMoney, fmtDate, signColor, fmtTradeR, isoWeekKey } from "@/lib/metrics";
 import { buildInsights } from "@/lib/insights";
 import { computeEdgeScore } from "@/lib/score";
-import { Badge, Button, Card, OutcomePill, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
+import { Badge, Button, Card, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
 import { SemiGauge, ShareRing, SplitBar } from "@/components/charts/Gauges";
 import { Welcome } from "@/components/ui/Welcome";
 import { InsightsPanel } from "@/components/ui/InsightsPanel";
@@ -158,31 +158,6 @@ function greeting(): string {
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
-/** Win/loss distribution as one segmented bar plus the numbers that matter. */
-function Distribution({ stats, trades }: { stats: Stats; trades: Trade[] }) {
-  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
-  const avgWin = avg(trades.filter((t) => outcomeOf(t) === "win").map((t) => t.pnl));
-  const avgLoss = avg(trades.filter((t) => outcomeOf(t) === "loss").map((t) => t.pnl));
-  const total = Math.max(1, stats.wins + stats.losses + stats.breakevens);
-  const seg = (n: number) => `${(n / total) * 100}%`;
-  return (
-    <div className="mt-4 border-t border-edge pt-4">
-      <div className="mb-2 flex items-center justify-between text-[12px] text-mute">
-        <span>Win / loss distribution</span>
-        <span className="font-mono text-ink">{stats.wins}W · {stats.losses}L{stats.breakevens ? ` · ${stats.breakevens}BE` : ""}</span>
-      </div>
-      <div className="flex h-2 overflow-hidden rounded-full bg-surface" role="img" aria-label={`${stats.wins} wins, ${stats.losses} losses, ${stats.breakevens} breakeven`}>
-        <div className="bg-pos" style={{ width: seg(stats.wins) }} />
-        <div className="bg-faint" style={{ width: seg(stats.breakevens) }} />
-        <div className="bg-neg" style={{ width: seg(stats.losses) }} />
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 text-[12px]">
-        <div><div className="text-mute">Avg win</div><div className="font-mono text-[14px] font-medium text-pos">{fmtMoney(avgWin)}</div></div>
-        <div><div className="text-mute">Avg loss</div><div className="font-mono text-[14px] font-medium text-neg">{fmtMoney(avgLoss)}</div></div>
-      </div>
-    </div>
-  );
-}
 
 /** KPI card with an optional visual on the right (gauge, ring, split bar). */
 function KpiWide({ label, value, tone, chip, hint, delta, visual, below }: { label: string; value: string; tone?: number; chip?: string; hint?: string; delta?: { text: string; good: boolean } | null; visual?: React.ReactNode; below?: React.ReactNode }) {
@@ -288,15 +263,8 @@ function TopPlaybook({ trades, currency }: { trades: Trade[]; currency: string }
   );
 }
 
-type Dim = "Instrument" | "Direction" | "Session" | "Setup";
 
 
-function statusBadge(t: Trade) {
-  if (t.needsReview) return <Badge tone="warn">Needs review</Badge>;
-  if (t.followedPlan === false || (t.violations?.length ?? 0) > 0) return <Badge tone="neg">Rule break</Badge>;
-  if (t.followedPlan === true) return <Badge tone="pos">On plan</Badge>;
-  return <Badge>Logged</Badge>;
-}
 
 export default function DashboardPage() {
   const allIdeas = useIdeaTrades();
@@ -321,14 +289,12 @@ export default function DashboardPage() {
   const stats = useMemo(() => computeStats(trades), [trades]);
   const prev = useMemo(() => computeStats(prevTrades), [prevTrades]);
   const edgeScore = useMemo(() => computeEdgeScore(trades), [trades]);
-  const adh = useMemo(() => adherenceDetail(trades), [trades]);
   const curve = useMemo(() => equityCurve(trades, chartMode === "P&L" ? "pnl" : "rr"), [trades, chartMode]);
   const daily = useMemo(() => dailyPnl(trades), [trades]);
   const recent = useMemo(() => [...trades].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7), [trades]);
   const insights = useMemo(() => buildInsights(trades, strategies), [trades, strategies]);
   const reviewedToday = reviews.some((r) => r.date === todayKey());
   const expectancy = trades.length ? stats.netPnl / trades.length : 0;
-  const prevExpectancy = prevTrades.length ? prev.netPnl / prevTrades.length : 0;
   const hasPrev = win.prevFrom !== null && prevTrades.length > 0;
   const name = profile?.displayName?.trim();
 

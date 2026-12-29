@@ -5,7 +5,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import { useApp, uid } from "@/stores/useApp";
 import { Account, ACCOUNT_TYPES, AccountType } from "@/lib/types";
-import { computeStats, fmtMoney, fmtPct, fmtR, signColor } from "@/lib/metrics";
+import { computeStats, fmtMoney, fmtPct, signColor } from "@/lib/metrics";
 import { Button, Card, EmptyState, Field, Input, Modal, NumberInput, PageHeader, Select } from "@/components/ui/primitives";
 import { ConnectDrawer } from "@/components/accounts/ConnectDrawer";
 import { Mt5StatusPill, timeAgo } from "@/components/accounts/Mt5Status";

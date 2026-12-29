@@ -73,14 +73,6 @@ export type LiquidityType = (typeof LIQUIDITY_TYPES)[number];
 export const EXIT_REASONS = ["Take Profit", "Stop Loss", "Breakeven", "Manual Close", "Partial Close"] as const;
 export type ExitReason = (typeof EXIT_REASONS)[number];
 
-export const QUALITY_LABELS: Record<number, string> = {
-  1: "Poor",
-  2: "Below Average",
-  3: "Average",
-  4: "Good",
-  5: "Textbook Setup",
-};
-
 export const MISSED_REASONS = [
   "Sleeping",
   "Working",
