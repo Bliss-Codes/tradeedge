@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { useApp } from "@/stores/useApp";
+import { Logo } from "@/components/layout/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
-import { TradeReel } from "@/components/auth/TradeReel";
+import { ProductPreview } from "@/components/auth/ProductPreview";
 import { AuthField, AuthProblem, MIN_PASSWORD, looksLikeEmail, passwordStrength, suggestEmail } from "@/lib/auth";
 
 type View = "in" | "up" | "forgot" | "new" | "sent-confirm" | "sent-reset";
@@ -19,11 +20,17 @@ const COPY: Record<View, { title: string; body: string }> = {
   "sent-reset": { title: "Check your email", body: "If there's an account for this address, a reset link is on its way." },
 };
 
+const FIELD_ICON = {
+  name: "M12 12a4 4 0 100-8 4 4 0 000 8z M4 21a8 8 0 0116 0",
+  email: "M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1z M3.5 6.5l8.5 7 8.5-7",
+  password: "M6 11h12a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1v-8a1 1 0 011-1z M8 11V7a4 4 0 018 0v4",
+};
+
 /** One labelled input with its own message, tall enough for thumbs. */
 function TextField({
-  id, label, error, hint, trailing, action, inputRef, ...input
+  id, label, icon, error, hint, trailing, action, inputRef, ...input
 }: {
-  id: string; label: string; error?: string; hint?: ReactNode; trailing?: ReactNode; action?: ReactNode;
+  id: string; label: string; icon: string; error?: string; hint?: ReactNode; trailing?: ReactNode; action?: ReactNode;
   inputRef?: React.Ref<HTMLInputElement>;
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -32,7 +39,8 @@ function TextField({
         <label htmlFor={id} className="text-[13px] font-medium text-ink">{label}</label>
         {action}
       </div>
-      <div className="relative">
+      <div className="auth-field relative">
+        <svg className="auth-icon pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
         <input
           {...input}
           id={id}
@@ -40,7 +48,7 @@ function TextField({
           ref={inputRef}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? `${id}-note` : undefined}
-          className={`auth-input h-12 w-full rounded-xl border bg-card px-3.5 text-[16px] text-ink placeholder:text-faint sm:text-[15px] ${trailing ? "pr-12" : ""} ${error ? "border-neg" : "border-edge"}`}
+          className={`auth-input h-12 w-full rounded-xl border bg-card pl-11 pr-3.5 text-[16px] text-ink placeholder:text-faint sm:text-[15px] ${trailing ? "!pr-12" : ""} ${error ? "border-neg" : "border-edge"}`}
         />
         {trailing}
       </div>
@@ -107,7 +115,7 @@ function SubmitButton({ busy, children, busyLabel }: { busy: boolean; children: 
       type="submit"
       disabled={busy}
       aria-busy={busy || undefined}
-      className="auth-submit flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-fill text-[15px] font-semibold text-onaccent disabled:opacity-80"
+      className="auth-submit flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-lime text-[15px] font-semibold text-onlime disabled:opacity-80"
     >
       {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />}
       {busy ? busyLabel : children}
@@ -151,16 +159,6 @@ function EmailSent({ email, onResend, onBack }: { email: string; onResend: () =>
   );
 }
 
-function Wordmark({ light }: { light?: boolean }) {
-  return (
-    <div className="flex items-center gap-3">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.svg" alt="" className="h-9 w-9" />
-      <span className={`text-[17px] font-semibold tracking-tight ${light ? "text-[#f2f7f0]" : "text-ink"}`}>TradeEdge</span>
-    </div>
-  );
-}
-
 export function AuthScreen() {
   const pathname = usePathname();
   const router = useRouter();
@@ -184,7 +182,6 @@ export function AuthScreen() {
 
   const page: View = pathname === "/signup" ? "up" : pathname === "/forgot-password" ? "forgot" : "in";
   const view: View = recovering ? "new" : sent ? `sent-${sent}` : page;
-  const hasTabs = view === "in" || view === "up";
 
   useEffect(() => { setProblem(null); setSent(null); setPassword(""); }, [page, recovering]);
 
@@ -239,38 +236,28 @@ export function AuthScreen() {
   const copy = COPY[view];
 
   return (
-    <div className="min-h-screen bg-bg text-ink lg:grid lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]">
-      {/* ── Example trades: full panel on a computer, a slim band on a phone ── */}
-      <aside className="auth-stage relative overflow-hidden lg:flex lg:min-h-screen lg:flex-col lg:justify-between lg:px-12 lg:py-10 xl:px-16">
-        <div className="flex h-[104px] items-center justify-between gap-4 px-5 lg:h-auto lg:px-0">
-          <Wordmark light />
-          <div className="h-[84px] w-[158px] shrink-0 lg:hidden"><TradeReel compact /></div>
-        </div>
-        <div className="hidden w-full max-w-[640px] lg:block">
-          <h1 className="max-w-[13em] text-[40px] font-semibold leading-[1.08] tracking-[-0.03em] text-[#f2f7f0] xl:text-[46px]">Know exactly what works in your trading.</h1>
-          <p className="mb-8 mt-4 max-w-[44ch] text-[16px] text-[#a9beb2]">Every trade drawn, measured and logged, so your next decision comes from your own numbers.</p>
-          <TradeReel />
-        </div>
-        <div className="hidden lg:block" />
+    <div className="flex min-h-screen flex-col bg-bg text-ink lg:grid lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]">
+      <header className="feature-card flex h-[72px] shrink-0 items-center justify-between px-5 sm:px-8 lg:hidden">
+        <Logo className="w-[156px] text-ink" />
+        <ThemeToggle />
+      </header>
+
+      {/* The product itself, beside the form on a computer */}
+      <aside className="auth-stage sticky top-3 m-3 hidden h-[calc(100vh-24px)] min-h-[560px] flex-col overflow-hidden rounded-[28px] px-10 pt-9 lg:flex xl:px-16">
+        <Logo className="w-[172px] shrink-0 text-white" />
+        <h1 className="mt-8 max-w-[13em] text-[36px] font-semibold leading-[1.08] tracking-[-0.035em] text-[#f2f7f0] xl:text-[44px]">Know exactly what works in your trading.</h1>
+        <p className="mt-3.5 max-w-[46ch] text-[16px] leading-relaxed text-[#c0d6c9]">Every trade logged, measured and added up, so your next decision comes from your own numbers.</p>
+        <ProductPreview className="mt-8 min-h-0 flex-1 [--s:.56] xl:[--s:.69] min-[1400px]:[--s:.79] min-[1700px]:[--s:.98]" />
       </aside>
 
-      {/* ── Form ── */}
-      <main className="relative flex flex-col px-5 pb-10 pt-6 sm:px-8 lg:min-h-screen lg:pt-10">
-        <div className="flex justify-end"><ThemeToggle /></div>
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center pt-4 lg:pt-0">
+      {/* The form */}
+      <main className="flex flex-1 flex-col px-5 pb-8 pt-8 sm:px-8 lg:min-h-screen">
+        <div className="hidden justify-end lg:flex"><ThemeToggle /></div>
+        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col pb-10 pt-4 sm:justify-center sm:pt-0">
           <div key={view} className="auth-view">
-            <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-ink">{copy.title}</h2>
-            <p className="mt-1.5 text-[15px] text-sub">{copy.body}</p>
+            <h2 className="text-[30px] font-semibold leading-tight tracking-[-0.025em] text-ink">{copy.title}</h2>
+            <p className="mt-2 text-[15px] text-sub">{copy.body}</p>
           </div>
-
-          {hasTabs && (
-            <nav aria-label="Sign in or create an account" className="relative mt-6 grid grid-cols-2 rounded-xl border border-edge bg-surface p-1 text-center text-[14px] font-medium">
-              <span className="auth-pill absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg" style={{ transform: view === "up" ? "translateX(100%)" : "none" }} aria-hidden="true" />
-              {([["/login", "Sign in", "in"], ["/signup", "Create account", "up"]] as const).map(([href, label, v]) => (
-                <Link key={href} href={href} aria-current={view === v ? "page" : undefined} className={`relative rounded-lg py-2.5 transition-colors ${view === v ? "text-ink" : "text-sub hover:text-ink"}`}>{label}</Link>
-              ))}
-            </nav>
-          )}
 
           {linkFailed && view === "in" && (
             <p className="mt-5 rounded-xl border border-warn/40 bg-warn/10 px-3.5 py-3 text-[14px] text-ink" role="alert">
@@ -279,18 +266,18 @@ export function AuthScreen() {
           )}
 
           {sent ? (
-            <div className="auth-view mt-6">
+            <div className="auth-view mt-8">
               <EmailSent email={email.trim()} onBack={() => setSent(null)} onResend={() => (sent === "confirm" ? resendConfirmation(email.trim()) : requestReset(email.trim()))} />
             </div>
           ) : (
-            <form ref={form} onSubmit={(e) => void submit(e)} noValidate className="mt-6">
-              <div key={`${view}-${tries}`} className={tries ? "auth-shake space-y-4" : "auth-view space-y-4"}>
+            <form ref={form} onSubmit={(e) => void submit(e)} noValidate className="mt-8">
+              <div key={`${view}-${tries}`} className={tries ? "auth-shake space-y-5" : "auth-view space-y-5"}>
                 {view === "up" && (
-                  <TextField id="name" label="Name" value={name} onChange={typing(setName)} autoComplete="name" maxLength={60} error={errorFor("name")} />
+                  <TextField id="name" label="Name" icon={FIELD_ICON.name} value={name} onChange={typing(setName)} autoComplete="name" maxLength={60} error={errorFor("name")} />
                 )}
                 {view !== "new" && (
                   <TextField
-                    id="email" label="Email" type="email" inputMode="email" autoCapitalize="none" spellCheck={false}
+                    id="email" label="Email" icon={FIELD_ICON.email} type="email" inputMode="email" autoCapitalize="none" spellCheck={false}
                     value={email} onChange={typing(setEmail)} autoComplete="email" error={errorFor("email")}
                     hint={typo && (
                       <p className="auth-note mt-1.5 text-sub">Did you mean <button type="button" onClick={() => setEmail(typo)} className={linkCls}>{typo}</button>?</p>
@@ -300,6 +287,7 @@ export function AuthScreen() {
                 {view !== "forgot" && (
                   <PasswordField
                     id="password"
+                    icon={FIELD_ICON.password}
                     label={view === "new" ? "New password" : "Password"}
                     value={password}
                     onChange={typing(setPassword)}
@@ -330,12 +318,17 @@ export function AuthScreen() {
             </form>
           )}
 
-          <p className="mt-6 text-[14px] text-sub">
-            {view === "up" && "Other people can't see your trades unless you choose to share a link."}
+          <p className="mt-7 text-[14px] text-sub">
+            {view === "in" && <>New to TradeEdge? <Link href="/signup" className={linkCls}>Create an account</Link></>}
+            {view === "up" && <>Already have an account? <Link href="/login" className={linkCls}>Sign in</Link></>}
             {(view === "forgot" || sent) && <Link href="/login" className={linkCls}>Back to sign in</Link>}
             {view === "new" && <button type="button" className={linkCls} onClick={async () => { await signOut(); router.replace("/login"); }}>Cancel and sign out</button>}
           </p>
         </div>
+        <p className="mx-auto flex max-w-[400px] items-center gap-2 text-[13px] text-mute">
+          <svg className="shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={FIELD_ICON.password} /></svg>
+          Your trades stay private unless you share a link.
+        </p>
       </main>
     </div>
   );

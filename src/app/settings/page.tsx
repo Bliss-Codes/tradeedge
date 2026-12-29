@@ -52,7 +52,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="System" title="Settings" description="Appearance, integrations and your data." />
+      <PageHeader title="Settings" description="Appearance, integrations and your data." />
       <Tabs tabs={["General", "Integrations", "Data"]} active={tab} onChange={setTab} />
       <div className="max-w-3xl space-y-5">
         {tab === "General" && (

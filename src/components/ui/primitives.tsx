@@ -20,12 +20,11 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
   );
 }
 
-/** Page title block shared by every screen. `hero` sets it on the green panel used at the top of the dashboard. */
-export function PageHeader({ eyebrow, title, description, actions, hero }: { eyebrow?: string; title: string; description?: string; actions?: ReactNode; hero?: boolean }) {
+/** Page title block shared by every screen. */
+export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
   return (
-    <div className={`flex flex-wrap items-end justify-between gap-x-6 gap-y-4 ${hero ? "page-hero rounded-3xl border border-edge px-5 py-6 sm:px-7" : "mb-1"}`}>
+    <div className="mb-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
-        {eyebrow && <div className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.09em] text-mute">{eyebrow}</div>}
         <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.02em] text-ink">{title}</h1>
         {description && <p className="mt-1 text-[14px] text-sub">{description}</p>}
       </div>
@@ -34,21 +33,17 @@ export function PageHeader({ eyebrow, title, description, actions, hero }: { eye
   );
 }
 
-/** KPI card: label, value, optional delta against the previous period, optional hint. Neutral by default. */
-export function Kpi({
-  label, value, tone, delta, hint, className = "",
-}: { label: string; value: ReactNode; tone?: number; delta?: { text: string; good: boolean } | null; hint?: string; className?: string }) {
+type ChipTone = "pos" | "neg" | "warn" | "info" | "lime" | "plain";
+const CHIP: Record<ChipTone, string> = {
+  pos: "bg-pos/12 text-pos", neg: "bg-neg/12 text-neg", warn: "bg-warn/15 text-warn", info: "bg-info/12 text-info",
+  lime: "bg-lime text-onlime", plain: "bg-hover text-sub",
+};
+/** A small icon on a tinted tile. `d` is one or more 24px stroke paths, split by " M". */
+export function IconChip({ d, tone = "plain", size = 36 }: { d: string; tone?: ChipTone; size?: number }) {
   return (
-    <div className={`premium-card min-w-0 rounded-[20px] border border-edge bg-card p-4 ${className}`}>
-      <div className="text-[12px] font-medium text-mute">{label}</div>
-      <div className={`mt-1.5 truncate font-mono text-[26px] font-semibold leading-none tracking-tight ${tone !== undefined ? signColor(tone) : "text-ink"}`}>{value}</div>
-      <div className="mt-2 flex min-h-[18px] items-center gap-2 text-[11px] text-mute">
-        {delta && (
-          <span className={`rounded-md px-1.5 py-0.5 font-medium ${delta.good ? "bg-pos/10 text-pos" : "bg-neg/10 text-neg"}`}>{delta.text}</span>
-        )}
-        {hint && <span className="truncate">{hint}</span>}
-      </div>
-    </div>
+    <span className={`chip rounded-xl ${CHIP[tone]}`} style={{ width: size, height: size }} aria-hidden="true">
+      <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+    </span>
   );
 }
 
@@ -94,7 +89,7 @@ export function Button({
 }: {
   children: ReactNode;
   onClick?: () => void;
-  variant?: "primary" | "ghost" | "danger" | "subtle";
+  variant?: "primary" | "pop" | "ghost" | "danger" | "subtle";
   className?: string;
   disabled?: boolean;
   loading?: boolean;
@@ -104,6 +99,7 @@ export function Button({
 }) {
   const styles = {
     primary: "bg-fill text-onaccent font-semibold hover:bg-fill/90 active:bg-fill/80",
+    pop: "bg-lime text-onlime font-semibold hover:bg-lime/85 active:bg-lime/75",
     ghost: "border border-edge bg-card text-ink hover:bg-hover active:bg-raised",
     danger: "border border-neg/30 text-neg hover:bg-neg/10 active:bg-neg/15",
     subtle: "text-sub hover:bg-hover hover:text-ink",

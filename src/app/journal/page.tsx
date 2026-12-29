@@ -6,12 +6,13 @@ import { useApp, useVisibleTrades, useAllTags, uid } from "@/stores/useApp";
 import { Trade, SESSIONS, outcomeOf } from "@/lib/types";
 import { fmtDate, fmtMoney, fmtPct, fmtR, signColor, fmtTradeR, ideaGroupSizes, ideaKeys, mergeIdea, computeStats, planCheck } from "@/lib/metrics";
 import Link from "next/link";
-import { Badge, Button, Card, EmptyState, Input, Kpi, Modal, OutcomePill, PageHeader, Select, Tabs } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Input, Modal, OutcomePill, PageHeader, Select, Tabs } from "@/components/ui/primitives";
 import { TradeModal } from "@/components/trades/TradeModal";
 import { MissedPanel } from "@/components/trades/MissedPanel";
 import { TradeDetail } from "@/components/trades/TradeDetail";
 import { RiskBanner } from "@/components/layout/RiskBanner";
-import { useImageUrl } from "@/components/trades/Images";
+import { FitTable } from "@/components/ui/FitTable";
+import { TradeThumb } from "@/components/trades/TradeThumb";
 
 /** Clone a trade's setup into a fresh trade, clearing the result for re-entry. */
 function duplicateSeed(t: Trade): Trade {
@@ -50,39 +51,37 @@ type SortKey = "date" | "rr" | "pnl" | "pair";
 function CopiesBadge({ n }: { n?: number }) {
   if (!n || n < 2) return null;
   return (
-    <span title={`Same idea taken on ${n} accounts. Counted once in your stats.`} className="ml-2 rounded-full bg-accent/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-accent">
+    <span title={`Same idea taken on ${n} accounts. Counted once in your stats.`} className="rounded-full bg-accent/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-accent">
       ×{n} accounts
     </span>
   );
 }
 
-function GalleryCard({ trade, copies, onOpen }: { trade: Trade; copies?: number; onOpen: () => void }) {
-  const url = useImageUrl(trade.beforeImageIds[0] ?? null);
+function GalleryCard({ trade, copies, setup, onOpen }: { trade: Trade; copies?: number; setup?: string; onOpen: () => void }) {
+  const long = trade.direction === "long";
   return (
-    <button onClick={onOpen} className="group overflow-hidden rounded-[20px] border border-edge bg-card text-left transition-colors hover:border-accent/40">
-      <div className={`flex items-center justify-center bg-surface ${trade.beforeImageIds.length ? "h-40" : "h-9"}`}>
-        {url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={`${trade.pair} setup`} className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]" />
-        ) : (
-          <span className="text-xs text-mute">No screenshot</span>
-        )}
-      </div>
-      <div className="space-y-2 p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-ink">{trade.pair}<CopiesBadge n={copies} /></span>
+    <button onClick={onOpen} className="premium-card group flex flex-col overflow-hidden rounded-[20px] border border-edge bg-card text-left transition-colors hover:border-accent/50">
+      <div className="w-full"><TradeThumb trade={trade} /></div>
+      <div className="flex w-full flex-1 flex-col gap-2 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-ink">
+            {trade.pair}
+            <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${long ? "bg-long/12 text-long" : "bg-short/12 text-short"}`}>{long ? "Long" : "Short"}</span>
+          </span>
+          <span className={`font-mono text-[14px] font-semibold ${signColor(trade.pnl)}`}>{trade.pnl !== 0 ? fmtMoney(trade.pnl) : "—"}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-[12px] text-mute">
+          <span className="truncate">{fmtDate(trade.date)}{setup ? `, ${setup}` : ""}</span>
           <OutcomePill rr={trade.rr} pnl={trade.pnl} />
         </div>
-        <div className="flex items-center justify-between text-xs text-mute">
-          <span>{fmtDate(trade.date)}</span>
-          <span className={`font-mono ${signColor(trade.rrUnknown ? 0 : trade.rr)}`}>{fmtTradeR(trade)}</span>
-        </div>
-        {trade.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {trade.tags.slice(0, 4).map((t) => (
-              <span key={t} className="rounded-full border border-edge px-2 py-0.5 text-[10px] text-mute">{t}</span>
+        {(trade.needsReview || (copies ?? 0) > 1 || trade.tags.length > 0) && (
+          <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
+            {trade.needsReview && <Badge tone="warn">Review</Badge>}
+            <CopiesBadge n={copies} />
+            {trade.tags.slice(0, 3).map((t) => (
+              <span key={t} className="rounded-full bg-hover px-2 py-0.5 text-[11px] text-sub">{t}</span>
             ))}
-            {trade.tags.length > 4 && <span className="text-[10px] text-mute">+{trade.tags.length - 4}</span>}
+            {trade.tags.length > 3 && <span className="text-[11px] text-mute">+{trade.tags.length - 3}</span>}
           </div>
         )}
       </div>
@@ -104,16 +103,16 @@ function JournalInner() {
   const allTags = useAllTags();
   const params = useSearchParams();
 
-  const [view, setViewState] = useState("List");
+  const [view, setViewState] = useState("Gallery");
   useEffect(() => {
     try {
-      const saved = localStorage.getItem("te-journal-view");
+      const saved = localStorage.getItem("te-journal-layout");
       if (saved === "List" || saved === "Gallery") setViewState(saved);
     } catch {}
   }, []);
   const setView = (v: string) => {
     setViewState(v);
-    try { localStorage.setItem("te-journal-view", v); } catch {}
+    try { localStorage.setItem("te-journal-layout", v); } catch {}
   };
   const [q, setQ] = useState("");
   const [pair, setPair] = useState("");
@@ -240,14 +239,14 @@ function JournalInner() {
     </th>
   );
   const summary = useMemo(() => computeStats(filtered), [filtered]);
+  const sharedIdeas = filtered.filter((r) => (membersOf.get(r.id)?.length ?? 1) > 1).length;
   const timeOf = (iso: string) => (iso.length > 10 ? new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
 
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Overview"
         title="Journal"
-        description={`${trades.length} ${tab === "Missed" ? "missed setups" : "trades"} logged · every fill, with its real numbers`}
+        description={tab === "Missed" ? "Setups you saw but didn't take, and why. Only real, valid setups count." : `${trades.length} trades logged, every fill with its real numbers`}
         actions={
           <>
             <Link href="/accounts"><Button variant="ghost">Import history</Button></Link>
@@ -263,19 +262,10 @@ function JournalInner() {
       {tab === "Backtest" && (
         <p className="text-xs text-mute">Backtest journal — these trades stay out of live stats, risk limits, and Challenge Mode.</p>
       )}
-      {filtered.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Trades" value={String(summary.total)} hint={fills.length !== filtered.length ? `${fills.length} account entries` : undefined} />
-          <Kpi label="Net P&L" value={fmtMoney(summary.netPnl)} tone={summary.netPnl} />
-          <Kpi label="Win rate" value={fmtPct(summary.winRate)} hint={`${summary.wins}W · ${summary.losses}L`} />
-          <Kpi label="Average R" value={fmtR(summary.avgRR)} tone={summary.avgRR} />
-        </div>
-      )}
-
       {/* Toolbar */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Tabs tabs={["List", "Gallery"]} active={view} onChange={setView} />
+          <Tabs tabs={["Gallery", "List"]} active={view} onChange={setView} />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pair, notes, tags…" aria-label="Search trades" className="min-w-[180px] flex-1 sm:max-w-72" />
           <Button variant={filtersOpen || activeFilters ? "subtle" : "ghost"} onClick={() => setFiltersOpen((v) => !v)}>
             Filters{activeFilters ? ` (${activeFilters})` : ""}
@@ -349,10 +339,14 @@ function JournalInner() {
         )}
       </div>
 
-      {(filtered.length !== trades.length || pair || fills.length !== filtered.length) && <div className="flex items-center justify-between text-xs text-mute">
-        <span>{pair ? `${pair} · ` : ""}{filtered.length} trade{filtered.length === 1 ? "" : "s"} shown{fills.length !== filtered.length ? ` · ${fills.length - filtered.length > 0 ? filtered.filter((r) => (membersOf.get(r.id)?.length ?? 1) > 1).length : 0} taken on several accounts, shown once` : ""}</span>
-        {pair && <button type="button" onClick={() => setPair("")} className="text-mute hover:text-ink">Clear pair</button>}
-      </div>}
+      {filtered.length > 0 && (
+        <p className="text-[13px] text-mute">
+          {filtered.length !== summary.total || filtered.length !== trades.length ? `${filtered.length} shown` : `${summary.total} trades`}
+          {", "}<span className={`font-medium ${signColor(summary.netPnl)}`}>{fmtMoney(summary.netPnl)}</span>
+          {", "}{fmtPct(summary.winRate)} won, {fmtR(summary.avgRR)} average
+          {sharedIdeas > 0 && `. ${sharedIdeas} taken on several accounts, shown once`}
+        </p>
+      )}
 
       {filtered.length === 0 ? (
         <EmptyState
@@ -382,8 +376,8 @@ function JournalInner() {
           </ul>
         </Card>
         <Card className="hidden p-0 md:block">
-          <div className="max-h-[calc(100vh-260px)] min-h-[320px] overflow-auto rounded-[20px]">
-            <table className="te-table min-w-[900px]">
+          <FitTable watch={filtered}>
+            <table className="te-table">
               <thead>
                 <tr>
                   <th className="w-10">
@@ -397,18 +391,18 @@ function JournalInner() {
                   <Th label="Date / time" k="date" />
                   <Th label="Symbol" k="pair" />
                   <Th label="Side" />
-                  <Th label="Account" cls="hidden lg:table-cell" />
-                  <Th label="Setup" cls="hidden md:table-cell" />
-                  <Th label="Entry" num cls="hidden 2xl:table-cell" />
-                  <Th label="Exit" num cls="hidden 2xl:table-cell" />
-                  <Th label="SL" num cls="hidden min-[1800px]:table-cell" />
-                  <Th label="TP" num cls="hidden min-[1800px]:table-cell" />
+                  <Th label="Account" cls="c-account" />
+                  <Th label="Setup" cls="c-setup" />
+                  <Th label="Entry" num cls="c-prices" />
+                  <Th label="Exit" num cls="c-prices" />
+                  <Th label="SL" num cls="c-levels" />
+                  <Th label="TP" num cls="c-levels" />
                   <Th label="P&L" k="pnl" num />
                   <Th label="R" k="rr" num />
-                  <Th label="Grade" cls="hidden lg:table-cell" />
-                  <Th label="Tags" cls="hidden 2xl:table-cell" />
-                  <Th label="Plan" cls="hidden md:table-cell" />
-                  <Th label="Result" />
+                  <Th label="Grade" cls="c-grade" />
+                  <Th label="Tags" cls="c-tags" />
+                  <Th label="Plan" cls="c-plan" />
+                  <Th label="Result" cls="c-result" />
                   <th className="num-col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -419,22 +413,22 @@ function JournalInner() {
                       <input type="checkbox" aria-label="Select trade" checked={checked.has(t.id)} onChange={() => toggleCheck(t.id)} />
                     </td>
                     <td className="text-sub">{fmtDate(t.date)} <span className="text-mute">{timeOf(t.date)}</span></td>
-                    <td className="font-semibold text-ink">{t.pair}<CopiesBadge n={groupSizes.get(t.id)} />{t.needsReview && <Badge tone="warn" className="ml-2">Review</Badge>}</td>
+                    <td className="font-semibold text-ink"><span className="mr-2">{t.pair}</span><CopiesBadge n={groupSizes.get(t.id)} />{t.needsReview && <Badge tone="warn" className="ml-2">Review</Badge>}</td>
                     <td>
-                      <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${t.direction === "long" ? "bg-pos/12 text-pos" : "bg-neg/12 text-neg"}`}>
+                      <span className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${t.direction === "long" ? "bg-long/12 text-long" : "bg-short/12 text-short"}`}>
                         {t.direction === "long" ? "Long" : "Short"}
                       </span>
                     </td>
-                    <td className="hidden max-w-[150px] truncate text-sub lg:table-cell" title={acctTitle(t)}>{acctLabel(t)}</td>
-                    <td className="hidden max-w-[160px] truncate text-sub md:table-cell">{strategies.find((s) => s.id === t.strategyId)?.name ?? "—"}</td>
-                    <td className="num-col hidden font-mono text-sub 2xl:table-cell">{t.entry ?? "—"}</td>
-                    <td className="num-col hidden font-mono text-sub 2xl:table-cell">{t.exit ?? "—"}</td>
-                    <td className="num-col hidden font-mono text-mute min-[1800px]:table-cell">{t.stopLoss ?? "—"}</td>
-                    <td className="num-col hidden font-mono text-mute min-[1800px]:table-cell">{t.takeProfit ?? "—"}</td>
+                    <td className="c-account max-w-[150px] truncate text-sub" title={acctTitle(t)}>{acctLabel(t)}</td>
+                    <td className="c-setup max-w-[160px] truncate text-sub">{strategies.find((s) => s.id === t.strategyId)?.name ?? "—"}</td>
+                    <td className="c-prices num-col font-mono text-sub">{t.entry ?? "—"}</td>
+                    <td className="c-prices num-col font-mono text-sub">{t.exit ?? "—"}</td>
+                    <td className="c-levels num-col font-mono text-mute">{t.stopLoss ?? "—"}</td>
+                    <td className="c-levels num-col font-mono text-mute">{t.takeProfit ?? "—"}</td>
                     <td className={`num-col font-mono ${signColor(t.pnl)}`} title={acctTitle(t)}>{t.pnl !== 0 ? fmtMoney(t.pnl) : "—"}</td>
                     <td className={`num-col font-mono font-medium ${t.rrUnknown ? "text-mute" : signColor(t.rr)}`}>{fmtTradeR(t)}</td>
-                    <td className="hidden font-mono text-xs text-sub lg:table-cell">{t.grade ?? "—"}</td>
-                    <td className="hidden 2xl:table-cell">
+                    <td className="c-grade font-mono text-xs text-sub">{t.grade ?? "—"}</td>
+                    <td className="c-tags">
                       <div className="flex max-w-48 gap-1 overflow-hidden">
                         {t.tags.slice(0, 2).map((tag) => (
                           <span key={tag} className="truncate rounded-md border border-edge px-1.5 py-0.5 text-[10px] text-mute">{tag}</span>
@@ -442,7 +436,7 @@ function JournalInner() {
                         {t.tags.length > 2 && <span className="text-[10px] text-mute">+{t.tags.length - 2}</span>}
                       </div>
                     </td>
-                    <td className="hidden md:table-cell">
+                    <td className="c-plan">
                       {(() => {
                         // Same rule as every other screen; hover shows why.
                         const c = planCheck(t);
@@ -451,7 +445,7 @@ function JournalInner() {
                         return <span className="text-mute">—</span>;
                       })()}
                     </td>
-                    <td><OutcomePill rr={t.rr} pnl={t.pnl} /></td>
+                    <td className="c-result"><OutcomePill rr={t.rr} pnl={t.pnl} /></td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <div className="row-actions flex items-center justify-end gap-1">
                         <button
@@ -478,20 +472,20 @@ function JournalInner() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </FitTable>
         </Card>
         </>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((t) => (
-            <GalleryCard key={t.id} trade={t} copies={groupSizes.get(t.id)} onOpen={() => { setReplay(true); setDetailId(t.id); }} />
+            <GalleryCard key={t.id} trade={t} copies={groupSizes.get(t.id)} setup={strategies.find((s) => s.id === t.strategyId)?.name} onOpen={() => { setReplay(true); setDetailId(t.id); }} />
           ))}
         </div>
       )}
 
-      <p className="text-xs text-mute">
-        Tip: open a trade from the gallery to enter replay mode — the result stays hidden until you reveal it.
-      </p>
+      {view === "Gallery" && filtered.length > 0 && (
+        <p className="text-xs text-mute">Opening a trade here starts replay: the result stays hidden until you reveal it. Use the list to open it with the result showing.</p>
+      )}
 
       <TradeModal open={logOpen} onClose={() => setLogOpen(false)} defaultType={tab === "Backtest" ? "backtest" : "live"} />
       {seed && <TradeModal open onClose={() => setSeed(null)} seed={seed} />}

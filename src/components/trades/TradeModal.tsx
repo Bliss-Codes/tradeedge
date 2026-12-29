@@ -486,7 +486,7 @@ export function TradeModal({
                   type="button"
                   onClick={() => setPrice("direction", "long")}
                   className={`flex-1 rounded-xl border py-2 text-sm font-medium transition-colors ${
-                    t.direction === "long" ? "border-pos/50 bg-pos/20 text-pos" : "border-edge bg-surface text-mute hover:text-sub"
+                    t.direction === "long" ? "border-long/50 bg-long/15 text-long" : "border-edge bg-surface text-mute hover:text-sub"
                   }`}
                 >
                   Long
@@ -495,7 +495,7 @@ export function TradeModal({
                   type="button"
                   onClick={() => setPrice("direction", "short")}
                   className={`flex-1 rounded-xl border py-2 text-sm font-medium transition-colors ${
-                    t.direction === "short" ? "border-neg/50 bg-neg/20 text-neg" : "border-edge bg-surface text-mute hover:text-sub"
+                    t.direction === "short" ? "border-short/50 bg-short/15 text-short" : "border-edge bg-surface text-mute hover:text-sub"
                   }`}
                 >
                   Short

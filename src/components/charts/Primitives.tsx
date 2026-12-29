@@ -88,7 +88,7 @@ export function Donut({ slices, size = 132, thickness = 16, center }: { slices: 
                 fill="none"
                 stroke={s.color}
                 strokeWidth={thickness}
-                strokeDasharray={`${dash} ${C - dash}`}
+                strokeDasharray={`${Math.max(dash - (frac < 1 ? 3 : 0), 0.5)} ${C}`}
                 strokeDashoffset={-offset}
               />
             );

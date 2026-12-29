@@ -6,46 +6,27 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { useApp, ALL_INCLUDING_ARCHIVED } from "@/stores/useApp";
 import { Modal, PageHeader } from "@/components/ui/primitives";
 import { fmtTradeR } from "@/lib/metrics";
+import { Logo, LogoMark } from "@/components/layout/Logo";
 import { AuthScreen } from "@/components/layout/AuthScreen";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { ProfileMenu } from "@/components/layout/ProfileMenu";
 
-type NavItem = { href: string; label: string; icon: string };
-const NAV_GROUPS: { heading: string; items: NavItem[] }[] = [
-  {
-    heading: "Overview",
-    items: [
-      { href: "/", label: "Dashboard", icon: "M3 13h8V3H3v10zm10 8h8V11h-8v10zM3 21h8v-6H3v6zm10-18v6h8V3h-8z" },
-      { href: "/journal", label: "Journal", icon: "M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5" },
-      { href: "/analytics", label: "Analytics", icon: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2" },
-    ],
-  },
-  {
-    heading: "Trading",
-    items: [
-      { href: "/challenge", label: "Challenge", icon: "M12 22a10 10 0 100-20 10 10 0 000 20z M12 18a6 6 0 100-12 6 6 0 000 12z M12 14a2 2 0 100-4 2 2 0 000 4z" },
-      { href: "/accounts", label: "Accounts", icon: "M21 12V7H5a2 2 0 010-4h14v4 M3 5v14a2 2 0 002 2h16v-5 M18 12a2 2 0 000 4h4v-4h-4z" },
-      { href: "/strategies", label: "Strategies", icon: "M9 11l3 3L22 4 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" },
-      { href: "/backtesting", label: "Backtesting", icon: "M12 8v4l3 3 M21 12a9 9 0 11-9-9c2.5 0 4.8 1 6.4 2.6L21 8" },
-    ],
-  },
-  {
-    heading: "Review",
-    items: [
-      { href: "/reviews", label: "Reviews", icon: "M12 20h9 M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" },
-      { href: "/missed", label: "Missed Trades", icon: "M12 22a10 10 0 100-20 10 10 0 000 20z M4.9 4.9l14.2 14.2" },
-    ],
-  },
-  {
-    heading: "System",
-    items: [{ href: "/settings", label: "Settings", icon: "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" }],
-  },
+/** `pages` are screens that share one link in the menu and switch with tabs at the top of the page. */
+type NavItem = { href: string; label: string; icon: string; pages?: { href: string; label: string }[] };
+const NAV: NavItem[] = [
+  { href: "/", label: "Dashboard", icon: "M3 13h8V3H3v10zm10 8h8V11h-8v10zM3 21h8v-6H3v6zm10-18v6h8V3h-8z" },
+  { href: "/journal", label: "Journal", icon: "M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5" },
+  { href: "/analytics", label: "Analytics", icon: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2" },
+  { href: "/reviews", label: "Reviews", icon: "M12 20h9 M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" },
+  { href: "/accounts", label: "Accounts", icon: "M21 12V7H5a2 2 0 010-4h14v4 M3 5v14a2 2 0 002 2h16v-5 M18 12a2 2 0 000 4h4v-4h-4z", pages: [{ href: "/accounts", label: "Accounts" }, { href: "/challenge", label: "Challenge" }] },
+  { href: "/strategies", label: "Strategies", icon: "M9 11l3 3L22 4 M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11", pages: [{ href: "/strategies", label: "Strategies" }, { href: "/backtesting", label: "Backtesting" }] },
 ];
+const SETTINGS: NavItem = { href: "/settings", label: "Settings", icon: "M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z" };
 /** Pages that draw their own PageHeader; every other page gets a consistent title from the shell. */
-const SELF_TITLED = new Set(["/", "/journal", "/analytics", "/accounts", "/missed", "/settings"]);
+const SELF_TITLED = new Set(["/", "/journal", "/analytics", "/accounts", "/settings"]);
 const AUTH_PAGES = new Set(["/login", "/signup", "/forgot-password"]);
-const NAV = NAV_GROUPS.flatMap((g) => g.items.map((i) => ({ ...i, group: g.heading })));
-const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+const at = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+const isActive = (pathname: string, item: NavItem) => (item.pages ?? [item]).some((p) => at(pathname, p.href));
 
 function Icon({ d, size = 17 }: { d: string; size?: number }) {
   return (
@@ -57,21 +38,47 @@ function Icon({ d, size = 17 }: { d: string; size?: number }) {
   );
 }
 
+function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate?: () => void }) {
+  const active = isActive(usePathname(), item);
+  return (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={`nav-item group flex h-10 shrink-0 items-center gap-3 rounded-[11px] text-[14px] font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-2.5"} ${
+        active ? "nav-on" : "text-sub hover:bg-hover hover:text-ink"
+      }`}
+    >
+      <span className={active ? "" : "text-mute group-hover:text-sub"}><Icon d={item.icon} /></span>
+      {collapsed ? (
+        <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg border border-edge bg-raised px-2.5 py-1.5 text-[12px] font-medium text-ink opacity-0 shadow-pop transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          {item.label}
+        </span>
+      ) : item.label}
+    </Link>
+  );
+}
+
+/** Switches between screens that share one link in the menu. */
+function PageTabs({ pages }: { pages: { href: string; label: string }[] }) {
+  const pathname = usePathname();
+  return (
+    <nav aria-label="Pages in this section" className="tabs mb-5 inline-flex gap-0.5 rounded-[14px] p-1">
+      {pages.map((p) => {
+        const on = at(pathname, p.href);
+        return <Link key={p.href} href={p.href} aria-current={on ? "page" : undefined} className={`rounded-[10px] px-3 py-1.5 text-[13px] font-medium transition-colors ${on ? "tab-on" : "text-mute hover:text-ink"}`}>{p.label}</Link>;
+      })}
+    </nav>
+  );
+}
+
 /** Shared by the desktop sidebar and the mobile drawer. */
 function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void; showCollapse: boolean }) {
-  const pathname = usePathname();
   return (
     <>
       <div className={`flex h-[72px] shrink-0 items-center ${collapsed ? "justify-center" : "justify-between pl-4 pr-3"}`}>
         <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5" aria-label="TradeEdge home">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="" className="h-10 w-10" />
-          {!collapsed && (
-            <span className="leading-tight">
-              <span className="block text-[16px] font-semibold tracking-tight text-ink">TradeEdge</span>
-              <span className="block text-[12px] font-medium text-accent">Trading journal</span>
-            </span>
-          )}
+          {collapsed ? <LogoMark className="w-9" /> : <Logo className="w-[156px] text-ink" />}
         </Link>
         {!collapsed && showCollapse && (
           <button onClick={onToggle} className="rounded-md p-1.5 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Collapse sidebar" title="Collapse sidebar">
@@ -85,48 +92,16 @@ function SidebarBody({ collapsed, onToggle, onNavigate, showCollapse }: { collap
           href="/journal?new=1"
           onClick={onNavigate}
           title="New trade"
-          className="press flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-fill text-[13px] font-semibold text-onaccent hover:bg-fill/90"
+          className="press flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-edge bg-raised text-[13px] font-semibold text-ink hover:bg-hover"
         >
-          <Icon d="M12 5v14 M5 12h14" size={15} />
+          <span className="text-accent"><Icon d="M12 5v14 M5 12h14" size={16} /></span>
           {!collapsed && "New trade"}
         </Link>
       </div>
 
-      <nav aria-label="Main" className={`sidebar-nav flex-1 space-y-4 px-3 pb-3 pt-4 ${collapsed ? "overflow-visible" : "overflow-y-auto"}`}>
-        {NAV_GROUPS.map((group) => (
-          <div key={group.heading}>
-            {!collapsed ? (
-              <div className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-mute">{group.heading}</div>
-            ) : (
-              <div className="mx-2 mb-1.5 border-t border-edge" aria-hidden="true" />
-            )}
-            <div className="space-y-0.5">
-              {group.items.map((item) => {
-                const active = isActive(pathname, item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={onNavigate}
-                    aria-current={active ? "page" : undefined}
-                    title={collapsed ? item.label : undefined}
-                    className={`nav-item group flex h-10 items-center gap-3 rounded-[11px] text-[14px] font-medium transition-colors ${collapsed ? "justify-center px-0" : "px-2.5"} ${
-                      active ? "bg-raised text-accent" : "text-sub hover:bg-hover hover:text-ink"
-                    }`}
-                  >
-                    <span className={active ? "" : "text-mute group-hover:text-sub"}><Icon d={item.icon} /></span>
-                    {!collapsed && item.label}
-                    {collapsed && (
-                      <span role="tooltip" className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg border border-edge bg-raised px-2.5 py-1.5 text-[12px] font-medium text-ink opacity-0 shadow-pop transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                        {item.label}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+      <nav aria-label="Main" className={`sidebar-nav flex flex-1 flex-col gap-0.5 px-3 pb-3 pt-4 ${collapsed ? "overflow-visible" : "overflow-y-auto"}`}>
+        {NAV.map((item) => <NavLink key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />)}
+        <div className="mt-auto pt-3"><NavLink item={SETTINGS} collapsed={collapsed} onNavigate={onNavigate} /></div>
       </nav>
 
       {showCollapse && collapsed && (
@@ -318,7 +293,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
     if (authReady && signedIn && !hydrated) void hydrate();
   }, [authReady, signedIn, hydrated, hydrate]);
 
-  const current = NAV.find((n) => isActive(pathname, n.href));
+  const section = [...NAV, SETTINGS].find((n) => isActive(pathname, n));
+  const current = section?.pages?.find((p) => at(pathname, p.href)) ?? section;
 
   // Public read-only share pages render without the app shell or sign-in.
   if (pathname.startsWith("/share/")) return <div className="min-h-screen bg-bg text-ink">{children}</div>;
@@ -329,15 +305,14 @@ export default function AppShell({ children }: { children: ReactNode }) {
   if (cloud && !authReady) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg" aria-busy="true" aria-label="Opening TradeEdge">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.svg" alt="" className="loading-dot h-12 w-12" />
+        <LogoMark className="loading-dot w-14" />
       </div>
     );
   }
 
   return (
     <div className="app-shell app-enter min-h-screen bg-bg text-ink">
-      <aside className={`app-sidebar fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-edge lg:flex ${collapsed ? "w-[72px]" : "w-[240px]"}`}>
+      <aside className={`app-sidebar fixed inset-y-3 left-3 z-30 hidden flex-col rounded-[24px] border border-edge lg:flex ${collapsed ? "w-[72px]" : "w-[236px]"}`}>
         <SidebarBody collapsed={collapsed} onToggle={toggleCollapsed} showCollapse />
       </aside>
 
@@ -350,8 +325,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <div className={`app-content ${collapsed ? "lg:pl-[72px]" : "lg:pl-[240px]"}`}>
-        <header className="app-topbar sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-edge px-4 lg:px-8">
+      <div className={`app-content ${collapsed ? "lg:pl-[84px]" : "lg:pl-[248px]"}`}>
+        <header className="app-topbar sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-edge px-4 lg:border-transparent lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button onClick={() => setDrawer(true)} className="-ml-1 rounded-lg p-2 text-sub hover:bg-hover hover:text-ink lg:hidden" aria-label="Open navigation">
               <Icon d="M4 6h16 M4 12h16 M4 18h16" size={18} />
@@ -375,7 +350,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <ProfileMenu />
           </div>
         </header>
-        <main className="app-main mx-auto max-w-[1440px] px-4 py-6 lg:px-8 lg:py-8">
+        <main className="app-main mx-auto max-w-[1440px] px-4 py-6 lg:px-8 lg:pb-10 lg:pt-5">
           {syncError && (
             <div className="sync-banner mb-5 flex items-center justify-between gap-3 rounded-xl border border-neg/30 bg-neg/10 px-4 py-3 text-xs text-neg" role="alert">
               <span>Cloud save failed: {syncError} — your change is only on this device. Check your connection or Supabase setup, then retry.</span>
@@ -384,8 +359,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
           )}
           {hydrated ? (
             <>
+              {section?.pages && <PageTabs pages={section.pages} />}
               {current && !SELF_TITLED.has(current.href) && (
-                <div className="mb-5"><PageHeader eyebrow={current.group} title={current.label} /></div>
+                <div className="mb-5"><PageHeader title={current.label} /></div>
               )}
               <div key={pathname} className="page-enter">{children}</div>
             </>

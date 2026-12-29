@@ -11,7 +11,10 @@ const config: Config = {
         hover: "rgb(var(--hover) / <alpha-value>)",
         faint: "rgb(var(--faint) / <alpha-value>)",
         info: "rgb(var(--info) / <alpha-value>)",
-        accent2: "rgb(var(--accent2) / <alpha-value>)",
+        lime: "rgb(var(--lime) / <alpha-value>)",
+        onlime: "rgb(var(--on-lime) / <alpha-value>)",
+        long: "rgb(var(--long) / <alpha-value>)",
+        short: "rgb(var(--short) / <alpha-value>)",
         fill: "rgb(var(--fill) / <alpha-value>)",
         onaccent: "rgb(var(--on-accent) / <alpha-value>)",
         surface: "rgb(var(--surface) / <alpha-value>)",
@@ -26,9 +29,9 @@ const config: Config = {
         accent: "rgb(var(--accent) / <alpha-value>)",
       },
       fontFamily: {
-        // The same font stack as MTC Terminal. "mono" is the same face with even-width figures.
-        sans: ["-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
-        mono: ["-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
+        // Inter, served with the app. "mono" is the same face with even-width figures.
+        sans: ["var(--font-inter)", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
+        mono: ["var(--font-inter)", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
       },
       opacity: { 12: "0.12" },
       borderRadius: { xl2: "1.25rem" },

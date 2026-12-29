@@ -231,7 +231,6 @@ export default function AccountsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Trading"
         title="Accounts"
         description="Import your MT5 history for the real numbers on every account. Archive finished accounts to keep their history."
         actions={

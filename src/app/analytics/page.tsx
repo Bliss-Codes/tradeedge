@@ -717,7 +717,7 @@ export default function AnalyticsPage() {
       {/* Compact pill filters — chips below show only what's active, so the
           bar stays quiet until you use it. */}
       <div className="analytics-header flex flex-wrap items-end justify-between gap-2">
-        <PageHeader eyebrow="Overview" title="Analytics" description="Review performance, execution quality, and where your edge is strongest." />
+        <PageHeader title="Analytics" description="Review performance, execution quality, and where your edge is strongest." />
         <div className="analytics-summary font-mono text-[11px] text-mute">{trades.length} trades in view</div>
       </div>
 
@@ -1031,8 +1031,8 @@ export default function AnalyticsPage() {
                 <div className="mb-3 text-sm font-medium text-sub">Trade split</div>
                 <Donut
                   slices={[
-                    { label: "Long", value: sideSplit.longN, color: "rgb(var(--pos))" },
-                    { label: "Short", value: sideSplit.shortN, color: "rgb(var(--accent))" },
+                    { label: "Long", value: sideSplit.longN, color: "rgb(var(--long))" },
+                    { label: "Short", value: sideSplit.shortN, color: "rgb(var(--short))" },
                   ]}
                   center={{ value: String(sideSplit.longN + sideSplit.shortN), label: "trades" }}
                 />
@@ -1041,8 +1041,8 @@ export default function AnalyticsPage() {
                 <div className="mb-3 text-sm font-medium text-sub">Win rate by side</div>
                 <RingCompare
                   rings={[
-                    { label: "Long", value: sideSplit.longWR, max: 100, color: "rgb(var(--pos))" },
-                    { label: "Short", value: sideSplit.shortWR, max: 100, color: "rgb(var(--accent))" },
+                    { label: "Long", value: sideSplit.longWR, max: 100, color: "rgb(var(--long))" },
+                    { label: "Short", value: sideSplit.shortWR, max: 100, color: "rgb(var(--short))" },
                   ]}
                   center={`${sideSplit.longN}L / ${sideSplit.shortN}S`}
                 />

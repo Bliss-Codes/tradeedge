@@ -10,7 +10,7 @@ function niceNum(x: number) {
   const nf = f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10;
   return nf * Math.pow(10, exp);
 }
-function niceTicks(min: number, max: number, count = 4) {
+export function niceTicks(min: number, max: number, count = 4) {
   const range = max - min || 1;
   const step = niceNum(range / count);
   const niceMin = Math.floor(min / step) * step;
@@ -164,47 +164,67 @@ export function EquityCurve({ points, height = 280, mode = "R", currency = "USD"
   );
 }
 
+/** One bar per trading day. The best day stands out in lime; pointing at any bar moves the label to it. */
 export function DailyPnlBars({ days, height = 220, currency = "USD" }: { days: { date: string; pnl: number }[]; height?: number; currency?: string }) {
+  const [hover, setHover] = useState<number | null>(null);
   if (days.length === 0) {
     return <div className="flex items-center justify-center text-sm text-mute" style={{ height }}>No daily P&L yet.</div>;
   }
   const recent = days.slice(-22); // keep it readable
-  // Scale to the bars actually drawn (older days used to inflate the axis).
-  const max = Math.max(1, ...recent.map((d) => Math.abs(d.pnl)));
-  const exp = Math.floor(Math.log10(max));
-  const f = max / Math.pow(10, exp);
-  const nf = [1, 1.5, 2, 3, 5, 7.5, 10].find((n) => f <= n) ?? 10;
-  const top = nf * Math.pow(10, exp);
-  const ticks = [top, top / 2, 0, -top / 2, -top];
+  const values = recent.map((d) => d.pnl);
+  // The zero line sits where the days need it, so small losses don't leave half the chart empty.
+  const { ticks, niceMin, niceMax } = niceTicks(Math.min(0, ...values), Math.max(0, ...values), 4);
+  const span = niceMax - niceMin || 1;
+  const top = (v: number) => ((niceMax - v) / span) * 100;
+  const best = values.indexOf(Math.max(...values));
+  const on = hover !== null && hover < recent.length ? hover : best;
+  const day = (key: string) => new Date(`${key}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const center = ((on + 0.5) / recent.length) * 100;
+  const plot = height - 32 - 38; // room above for the label, below for the dates
   return (
-    <div className="flex" style={{ height }}>
-      <div className="flex w-14 shrink-0 flex-col justify-between py-1 pr-2 text-right">
+    <div className="flex pt-8" role="img" aria-label={`Last ${recent.length} trading days. Best: ${fmtMoney(values[best], currency)} on ${day(recent[best].date)}.`}>
+      <div className="relative w-12 shrink-0" style={{ height: plot }}>
         {ticks.map((t) => (
-          <span key={t} className="font-mono text-[10px] text-mute">{fmtMoney(t, currency)}</span>
+          <span key={t} className="absolute right-2 -translate-y-1/2 font-mono text-[10px] text-mute" style={{ top: `${top(t)}%` }}>{t < 0 ? "-" : ""}{Math.abs(t) >= 1000 ? `${+(Math.abs(t) / 1000).toFixed(1)}k` : Math.abs(t)}</span>
         ))}
       </div>
-      <div className="relative flex-1">
-        {/* gridlines */}
-        {ticks.map((t, i) => (
-          <div key={t} className="absolute left-0 right-0 border-t border-edge/50" style={{ top: `${(i / (ticks.length - 1)) * 100}%` }} />
+      <div className="min-w-0 flex-1" onPointerLeave={() => setHover(null)}>
+      <div className="relative" style={{ height: plot }}>
+        {ticks.map((t) => (
+          <div key={t} className={`absolute inset-x-0 border-t ${t === 0 ? "border-faint/60" : "border-dashed border-edge"}`} style={{ top: `${top(t)}%` }} />
         ))}
-        {/* bars */}
-        <div className="absolute inset-0 flex items-stretch gap-1">
-          {recent.map((d) => {
-            const h = (Math.abs(d.pnl) / top) * 50; // % of half-height
-            const pos = d.pnl >= 0;
+        <div className="bar-in absolute inset-0 flex gap-1 sm:gap-1.5">
+          {recent.map((d, i) => {
+            const up = d.pnl >= 0;
+            const size = `max(3px, ${(Math.abs(d.pnl) / span) * 100}%)`;
             return (
-              <div key={d.date} className="group relative flex flex-1 flex-col" title={`${new Date(d.date).toLocaleDateString()} · ${fmtMoney(d.pnl, currency)}`}>
-                <div className="flex h-1/2 items-end justify-center">
-                  {pos && <div className="w-full max-w-[18px] rounded-t bg-pos transition-opacity group-hover:opacity-80" style={{ height: `${h * 2}%` }} />}
-                </div>
-                <div className="flex h-1/2 items-start justify-center">
-                  {!pos && <div className="w-full max-w-[18px] rounded-b bg-neg transition-opacity group-hover:opacity-80" style={{ height: `${h * 2}%` }} />}
-                </div>
+              <div key={d.date} className="relative flex-1" onPointerEnter={() => setHover(i)} onPointerDown={() => setHover(i)}>
+                <div
+                  className={`absolute inset-x-0 mx-auto max-w-[26px] transition-colors ${up ? "rounded-t-md" : "rounded-b-md"} ${i === on && up ? "bg-lime" : up ? "bg-pos/80" : i === on ? "bg-neg" : "bg-neg/75"}`}
+                  style={up ? { bottom: `${100 - top(0)}%`, height: size } : { top: `${top(0)}%`, height: size }}
+                />
               </div>
             );
           })}
         </div>
+        <div className="tip pointer-events-none absolute z-10 whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px]" style={{ left: `clamp(56px, ${center}%, calc(100% - 56px))`, top: `${top(Math.max(0, values[on]))}%`, transform: "translate(-50%, calc(-100% - 6px))" }}>
+          <span className="font-semibold">{fmtMoney(values[on], currency)}</span> <span className="opacity-70">{day(recent[on].date)}</span>
+        </div>
+      </div>
+      {/* The date under each bar; the month where it starts */}
+      <div className="flex h-[38px] gap-1 pt-2 sm:gap-1.5" aria-hidden="true">
+        {recent.map((d, i) => {
+          const date = new Date(`${d.date}T12:00:00`);
+          const newMonth = i === 0 || new Date(`${recent[i - 1].date}T12:00:00`).getMonth() !== date.getMonth();
+          const cramped = recent.length > 12 && (recent.length - 1 - i) % 2 === 1;
+          return (
+            <div key={d.date} onPointerEnter={() => setHover(i)} className="relative flex min-w-0 flex-1 justify-center">
+              <span className={`text-[10px] leading-none sm:text-[11px] ${cramped ? "invisible sm:visible" : ""} ${i === on ? "font-bold text-ink" : "text-mute"}`}>{date.getDate()}</span>
+              {newMonth && <span className={`absolute top-[15px] whitespace-nowrap text-[11px] font-semibold leading-none text-sub ${i === recent.length - 1 ? "right-0" : "left-0"}`}>{date.toLocaleDateString("en-GB", { month: "short" })}</span>}
+            </div>
+          );
+        })}
+      </div>
       </div>
     </div>
   );

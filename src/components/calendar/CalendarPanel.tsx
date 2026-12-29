@@ -3,12 +3,33 @@
 import { useMemo, useState } from "react";
 import { useApp, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
 import { Trade } from "@/lib/types";
-import { computeStats, fmtPct, fmtMoney, signColor, fmtTradeR } from "@/lib/metrics";
+import { computeStats, fmtPct, fmtMoney, fmtR, signColor, fmtTradeR } from "@/lib/metrics";
 import { Button, Card, Modal, OutcomePill, Tabs } from "@/components/ui/primitives";
 import { TradeDetail } from "@/components/trades/TradeDetail";
 import { DayReviewModal } from "@/components/trades/DayReviewModal";
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** Short money for small boxes: $225, $37.50, $1.15K, -$4.07K. */
+function shortMoney(v: number, currency: string, brief = false): string {
+  const big = Math.abs(v) >= 1000;
+  const cents = !big && !brief && Math.abs(v % 1) >= 0.005 ? 2 : 0;
+  return new Intl.NumberFormat("en-US", big
+    ? { style: "currency", currency, notation: "compact", minimumFractionDigits: 0, maximumSignificantDigits: brief ? 2 : 3 }
+    : { style: "currency", currency, minimumFractionDigits: cents, maximumFractionDigits: cents }).format(v || 0);
+}
+
+/** What a group of trades came to: money when it was logged, otherwise R. `brief` fits a phone's day box. */
+function resultOf(ts: Trade[], currency: string): { value: number; text: string; brief: string } {
+  const pnl = ts.reduce((a, t) => a + t.pnl, 0);
+  const r = ts.reduce((a, t) => a + (t.rrUnknown ? 0 : t.rr), 0);
+  const inR = r !== 0 && ts.every((t) => t.pnl === 0);
+  const value = inR ? r : Math.abs(pnl) < 0.005 ? 0 : pnl;
+  return { value, text: inR ? fmtR(r) : shortMoney(value, currency), brief: inR ? `${r > 0 ? "+" : ""}${r.toFixed(1)}R` : shortMoney(value, currency, true) };
+}
 
 function DayTradesModal({ date, trades, onClose, onSelect, onReview, currency }: { date: string; trades: Trade[]; onClose: () => void; onSelect: (t: Trade) => void; onReview: () => void; currency: string }) {
   const s = computeStats(trades);
@@ -27,7 +48,7 @@ function DayTradesModal({ date, trades, onClose, onSelect, onReview, currency }:
           <button key={t.id} onClick={() => onSelect(t)} className="flex w-full items-center justify-between py-3 text-left hover:bg-surface/40">
             <div>
               <span className="text-sm font-medium text-ink">{t.pair}</span>
-              <span className="ml-2 text-xs text-mute">{t.session} · {t.direction}</span>
+              <span className="ml-2 text-xs text-mute">{t.session}, {t.direction}</span>
             </div>
             <div className="flex items-center gap-3">
               <span className={`font-mono text-sm ${signColor(t.pnl)}`}>{t.pnl !== 0 ? fmtMoney(t.pnl, currency) : fmtTradeR(t)}</span>
@@ -37,6 +58,14 @@ function DayTradesModal({ date, trades, onClose, onSelect, onReview, currency }:
         ))}
       </div>
     </Modal>
+  );
+}
+
+function Step({ label, d, onClick }: { label: string; d: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="press grid h-9 w-9 place-items-center rounded-xl text-ink hover:bg-hover">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={d} /></svg>
+    </button>
   );
 }
 
@@ -65,44 +94,58 @@ export function CalendarPanel() {
 
   const move = (delta: number) => {
     const d = new Date(cursor);
-    if (view === "Monthly") d.setMonth(d.getMonth() + delta);
-    else if (view === "Weekly") d.setDate(d.getDate() + delta * 7);
+    if (view === "Monthly") {
+      // From the 31st, "one month back" must not skip a shorter month.
+      const day = d.getDate();
+      d.setDate(1);
+      d.setMonth(d.getMonth() + delta);
+      d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    } else if (view === "Weekly") d.setDate(d.getDate() + delta * 7);
     else d.setDate(d.getDate() + delta);
     setCursor(d);
   };
 
-  const DayCell = ({ date, tall }: { date: Date; tall?: boolean }) => {
+  const today = dayKey(new Date());
+
+  const dayCell = (date: Date, weekly = false) => {
     const k = dayKey(date);
-    const dayTrades = byDay.get(k) ?? [];
-    const net = dayTrades.reduce((a, t) => a + t.pnl, 0);
-    const inMonth = date.getMonth() === cursor.getMonth();
-    const isToday = k === dayKey(new Date());
-    const reviewed = reviewedDays.has(k);
-    const wins = dayTrades.filter((t) => t.pnl > 0).length;
-    const tone = dayTrades.length === 0 ? "border-edge bg-surface/40" : net > 0 ? "border-pos/40 bg-pos/10" : net < 0 ? "border-neg/40 bg-neg/10" : "border-edge bg-card";
+    if (!weekly && date.getMonth() !== cursor.getMonth()) {
+      return <div key={k} className="rounded-lg border border-edge sm:rounded-xl" aria-hidden="true" />;
+    }
+    const ts = byDay.get(k) ?? [];
+    const result = resultOf(ts, currency);
+    const tone = ts.length === 0 ? "border-transparent bg-hover hover:border-faint" : result.value > 0 ? "day-pos" : result.value < 0 ? "day-neg" : "day-even";
     return (
       <button
+        key={k}
+        type="button"
         onClick={() => setOpenDay(k)}
-        aria-label={`${date.toDateString()}${dayTrades.length ? `, ${dayTrades.length} trades, ${fmtMoney(net, currency)}` : ", no trades"}`}
-        className={`relative flex flex-col rounded-xl border p-2 text-left transition-colors hover:border-accent/60 ${tall ? "min-h-28" : "min-h-[84px]"} ${tone} ${isToday ? "ring-1 ring-accent/60" : ""} ${
-          inMonth || view !== "Monthly" ? "" : "opacity-30"
-        }`}
+        aria-label={`${date.toDateString()}, ${ts.length ? `${plural(ts.length, "trade")}, ${result.text}` : "no trades"}${reviewedDays.has(k) ? ", reviewed" : ""}`}
+        className={`relative flex min-h-[64px] flex-col items-end rounded-lg border p-1 text-right transition-[border-color,filter] hover:brightness-105 sm:min-h-[112px] sm:rounded-xl sm:p-3 ${tone}`}
       >
-        <div className="flex items-center justify-between">
-          {reviewed ? <span className="h-1.5 w-1.5 rounded-full bg-accent" title="Reviewed" /> : <span />}
-          <span className={`text-[11px] font-medium ${isToday ? "text-accent" : "text-mute"}`}>{date.getDate()}</span>
-        </div>
-        {dayTrades.length > 0 && (
-          <div className="mt-auto text-center">
-            <div className={`font-mono text-[13px] font-semibold leading-tight ${signColor(net)}`}>{fmtMoney(net, currency)}</div>
-            <div className="text-[10px] text-mute">{dayTrades.length} trade{dayTrades.length === 1 ? "" : "s"}</div>
-            <div className="text-[10px] text-mute">{Math.round((wins / dayTrades.length) * 100)}%</div>
-          </div>
+        <span className="flex w-full items-center gap-1.5">
+          {weekly && <span className="text-[12px] font-medium text-sub">{WEEKDAYS[(date.getDay() + 6) % 7]}</span>}
+          {reviewedDays.has(k) && (
+            <svg className="h-3 w-3 shrink-0 text-ink/80 sm:h-[18px] sm:w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M6 5h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2z M8 3v4 M16 3v4 M8 12h8 M8 16h5" />
+            </svg>
+          )}
+          <span className={`ml-auto grid h-5 min-w-5 place-items-center rounded-full text-[11px] sm:h-6 sm:min-w-6 sm:text-[13px] ${k === today ? "bg-lime font-semibold text-onlime" : ts.length ? "font-medium text-ink" : "text-mute"}`}>{date.getDate()}</span>
+        </span>
+        {ts.length > 0 && (
+          <>
+            <span className="mt-1 whitespace-nowrap font-mono text-[10px] font-bold leading-tight tracking-tighter text-ink sm:text-[15px] xl:hidden">{result.brief}</span>
+            <span className="mt-1 hidden max-w-full truncate font-mono text-[17px] font-bold leading-tight tracking-tight text-ink xl:block">{result.text}</span>
+            <span className="hidden text-[12px] leading-snug text-ink/85 sm:block">{plural(ts.length, "trade")}</span>
+            {result.value !== 0 && <span className="hidden text-[12px] leading-snug text-ink/70 sm:block">{fmtPct(computeStats(ts).winRate)}</span>}
+          </>
         )}
       </button>
     );
   };
 
+  /** The total of what is on screen, shown at the top right. */
+  let shown: Trade[] = [];
   let body: React.ReactNode;
   let heading: string;
 
@@ -117,52 +160,39 @@ export function CalendarPanel() {
       d.setDate(start.getDate() + i);
       cells.push(d);
     }
-    // week rows of 7 + stats per week (count only current-month days)
     const weekRows = Array.from({ length: 6 }, (_, w) => cells.slice(w * 7, w * 7 + 7)).filter((row) => row.some((d) => d.getMonth() === cursor.getMonth()));
-    const weekStats = weekRows.map((row) => {
-      let pnl = 0;
-      let count = 0;
-      let days = 0;
-      for (const d of row) {
-        if (d.getMonth() !== cursor.getMonth()) continue;
-        const dayTrades = byDay.get(dayKey(d)) ?? [];
-        pnl += dayTrades.reduce((a, t) => a + t.pnl, 0);
-        count += dayTrades.length;
-        if (dayTrades.length) days++;
-      }
-      return { pnl, count, days };
+    // Each week counts only the days that belong to this month.
+    const weeks = weekRows.map((row) => {
+      const days = row.filter((d) => d.getMonth() === cursor.getMonth()).map((d) => byDay.get(dayKey(d)) ?? []).filter((ts) => ts.length);
+      return { trades: days.flat(), days: days.length };
     });
-    const monthPnl = weekStats.reduce((a, w) => a + w.pnl, 0);
-    const monthCount = weekStats.reduce((a, w) => a + w.count, 0);
-    const weekTone = (v: number, c: number) =>
-      c === 0 ? "border-edge bg-surface/30 text-mute" : v > 0 ? "border-pos/40 bg-pos/10 text-pos" : v < 0 ? "border-neg/40 bg-neg/10 text-neg" : "border-edge bg-surface/40 text-mute";
+    shown = weeks.flatMap((w) => w.trades);
+    const weekCard = (w: number, cls: string) => {
+      const result = resultOf(weeks[w].trades, currency);
+      return (
+        <div key={w} className={`flex-col justify-center rounded-xl border border-edge bg-card px-3 py-3 xl:px-4 ${cls}`}>
+          <div className="text-[13px] text-sub">Week {w + 1}</div>
+          <div className={`mt-0.5 truncate font-mono text-[17px] font-semibold leading-tight tracking-tight xl:text-[20px] ${weeks[w].days ? signColor(result.value) : "text-mute"}`}>{result.text}</div>
+          <div className="mt-2 w-fit rounded-full bg-info/12 px-2.5 py-0.5 text-[12px] font-medium text-info">{plural(weeks[w].days, "day")}</div>
+        </div>
+      );
+    };
+    const cols = "grid grid-cols-7 gap-1 sm:gap-1.5 md:grid-cols-[repeat(7,minmax(0,1fr))_minmax(120px,1.25fr)]";
     body = (
       <>
-        <div className="overflow-x-auto">
-          <div className="min-w-[620px]">
-            <div className="mb-1.5 grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(96px,1.1fr)] gap-1.5 text-center text-[11px] font-medium text-mute">
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="rounded-md border border-edge bg-surface py-1">{d}</div>)}
-              <div />
-            </div>
-            <div className="space-y-1.5">
-              {weekRows.map((row, w) => (
-                <div key={w} className="grid grid-cols-[repeat(7,minmax(0,1fr))_minmax(96px,1.1fr)] gap-1.5">
-                  {row.map((d) => <DayCell key={d.toISOString()} date={d} />)}
-                  <div className="flex min-h-[84px] flex-col justify-center rounded-xl border border-edge bg-card px-3 py-2">
-                    <div className="text-[11px] text-mute">Week {w + 1}</div>
-                    <div className={`font-mono text-[15px] font-semibold ${weekStats[w].count ? (weekStats[w].pnl > 0 ? "text-pos" : weekStats[w].pnl < 0 ? "text-neg" : "text-ink") : "text-mute"}`}>{fmtMoney(weekStats[w].pnl, currency)}</div>
-                    <div className="mt-1 w-fit rounded-md bg-hover px-1.5 py-0.5 text-[10px] text-sub">{weekStats[w].days} day{weekStats[w].days === 1 ? "" : "s"}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className={`mb-1 sm:mb-1.5 ${cols}`}>
+          {WEEKDAYS.map((d) => <div key={d} className="rounded-lg border border-edge py-1.5 text-center text-[11px] font-semibold text-ink sm:rounded-xl sm:py-2.5 sm:text-[13px]">{d}</div>)}
         </div>
-        <div className={`mt-3 flex items-center justify-end gap-3 rounded-xl border px-4 py-2.5 ${weekTone(monthPnl, monthCount)}`}>
-          <span className="text-xs text-mute">Month total:</span>
-          <span className="font-mono text-base font-bold">{fmtMoney(monthPnl, currency)}</span>
-          <span className="text-xs text-mute">{monthCount} trade{monthCount === 1 ? "" : "s"}</span>
+        <div className="space-y-1 sm:space-y-1.5">
+          {weekRows.map((row, w) => (
+            <div key={w} className={cols}>
+              {row.map((d) => dayCell(d))}
+              {weekCard(w, "ml-1.5 hidden md:flex")}
+            </div>
+          ))}
         </div>
+        {/* On a phone the weeks follow the month instead of squeezing it. */}
+        <div className="mt-3 grid grid-cols-2 gap-2 md:hidden">{weeks.map((_, w) => weekCard(w, "flex"))}</div>
       </>
     );
   } else if (view === "Weekly") {
@@ -176,9 +206,10 @@ export function CalendarPanel() {
       d.setDate(start.getDate() + i);
       return d;
     });
+    shown = cells.flatMap((d) => byDay.get(dayKey(d)) ?? []);
     body = (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-        {cells.map((d) => <DayCell key={d.toISOString()} date={d} tall />)}
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-7">
+        {cells.map((d) => dayCell(d, true))}
       </div>
     );
   } else {
@@ -216,7 +247,7 @@ export function CalendarPanel() {
               <button key={t.id} onClick={() => setSelected(t)} className="flex w-full items-center justify-between py-3 text-left hover:bg-surface/40">
                 <div>
                   <span className="text-sm font-medium text-ink">{t.pair}</span>
-                  <span className="ml-2 text-xs text-mute">{t.session} · {t.direction}</span>
+                  <span className="ml-2 text-xs text-mute">{t.session}, {t.direction}</span>
                 </div>
                 <span className={`font-mono text-sm ${signColor(t.pnl)}`}>{t.pnl !== 0 ? fmtMoney(t.pnl, currency) : fmtTradeR(t)}</span>
               </button>
@@ -227,18 +258,33 @@ export function CalendarPanel() {
     );
   }
 
+  const total = resultOf(shown, currency);
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs tabs={["Daily", "Weekly", "Monthly"]} active={view} onChange={setView} />
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={() => move(-1)}>←</Button>
-          <span className="min-w-44 text-center text-sm font-medium text-ink">{heading}</span>
-          <Button variant="ghost" onClick={() => move(1)}>→</Button>
-          <Button variant="subtle" onClick={() => setCursor(new Date())}>Today</Button>
+    <>
+      <Card className="p-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-edge px-4 py-3.5 sm:px-5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex items-center">
+              <Step label="Previous" d="M14.5 6l-6 6 6 6z" onClick={() => move(-1)} />
+              <h2 className="min-w-[132px] px-1 text-center text-[16px] font-semibold text-ink">{heading}</h2>
+              <Step label="Next" d="M9.5 6l6 6-6 6z" onClick={() => move(1)} />
+            </div>
+            <Button variant="ghost" onClick={() => setCursor(new Date())}>{view === "Monthly" ? "This month" : view === "Weekly" ? "This week" : "Today"}</Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            {view !== "Daily" && (
+              <div className="flex items-center gap-2 text-[13px]">
+                <span className="font-semibold text-ink">{view === "Monthly" ? "Monthly stats" : "Weekly stats"}</span>
+                <span className={`rounded-full px-2.5 py-1 font-semibold ${total.value > 0 ? "bg-pos/15 text-pos" : total.value < 0 ? "bg-neg/15 text-neg" : "bg-hover text-sub"}`}>{total.text}</span>
+                <span className="rounded-full bg-info/12 px-2.5 py-1 font-semibold text-info">{plural(new Set(shown.map((t) => dayKey(new Date(t.date)))).size, "day")}</span>
+              </div>
+            )}
+            <Tabs tabs={["Daily", "Weekly", "Monthly"]} active={view} onChange={setView} />
+          </div>
         </div>
-      </div>
-      <Card>{body}</Card>
+        <div className="p-3 sm:p-5">{body}</div>
+      </Card>
 
       {openDay && (
         <DayTradesModal
@@ -259,6 +305,6 @@ export function CalendarPanel() {
       )}
       {selected && <TradeDetail trade={selected} onClose={() => setSelected(null)} />}
       {reviewDay && <DayReviewModal date={reviewDay} onClose={() => setReviewDay(null)} />}
-    </div>
+    </>
   );
 }

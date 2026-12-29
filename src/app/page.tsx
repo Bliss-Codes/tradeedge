@@ -6,12 +6,14 @@ import { useApp, useIdeaTrades, useDisplayCurrency } from "@/stores/useApp";
 import { computeStats, equityCurve, dailyPnl, fmtPF, fmtPct, fmtR, fmtMoney, fmtDate, signColor, fmtTradeR, isoWeekKey } from "@/lib/metrics";
 import { buildInsights } from "@/lib/insights";
 import { computeEdgeScore } from "@/lib/score";
-import { Badge, Button, Card, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
+import { Badge, Button, Card, IconChip, PageHeader, SectionTitle, Tabs } from "@/components/ui/primitives";
 import { SemiGauge, ShareRing, SplitBar } from "@/components/charts/Gauges";
 import { Welcome } from "@/components/ui/Welcome";
 import { InsightsPanel } from "@/components/ui/InsightsPanel";
 import { EdgeScoreCard } from "@/components/ui/EdgeScoreCard";
 import { EquityCurve, DailyPnlBars } from "@/components/charts/EquityCurve";
+import { ResultCard } from "@/components/charts/ResultCard";
+import { Delta, KpiWide } from "@/components/charts/KpiWide";
 import { CalendarPanel } from "@/components/calendar/CalendarPanel";
 import { TradeModal } from "@/components/trades/TradeModal";
 import { TradeDetail } from "@/components/trades/TradeDetail";
@@ -41,19 +43,18 @@ function startOfMonth(d: Date) {
   return x;
 }
 
-function PeriodCard({ label, trades, currency }: { label: string; trades: Trade[]; currency: string }) {
+function Period({ label, trades, currency }: { label: string; trades: Trade[]; currency: string }) {
   const s = computeStats(trades);
   return (
-    <Card>
-      <div className="text-xs font-medium uppercase tracking-wider text-mute">{label}</div>
-      <div className={`mt-2 font-mono text-xl font-semibold ${signColor(s.netPnl)}`}>{fmtMoney(s.netPnl, currency)}</div>
-      <div className="mt-1 text-xs text-mute">
-        {s.total ? `${s.total} trade${s.total === 1 ? "" : "s"} · ${fmtPct(s.winRate)} win · ${fmtR(s.netRR)}` : "no trades yet"}
+    <div className="py-4 first:pt-0 last:pb-0 md:px-6 md:py-0 md:first:pl-0 md:last:pr-0">
+      <div className="text-[13px] font-medium text-mute">{label}</div>
+      <div className={`mt-1.5 font-mono text-[22px] font-semibold leading-none tracking-tight ${s.total ? signColor(s.netPnl) : "text-ink"}`}>{fmtMoney(s.netPnl, currency)}</div>
+      <div className="mt-2 text-[12px] text-mute">
+        {s.total ? `${s.total} trade${s.total === 1 ? "" : "s"}, ${fmtPct(s.winRate)} won, ${fmtR(s.netRR)}` : "No trades yet"}
       </div>
-    </Card>
+    </div>
   );
 }
-
 
 /** Surfaces last week's "focus for next week" all through the current week. */
 function WeeklyFocusBanner() {
@@ -159,27 +160,6 @@ function greeting(): string {
 }
 
 
-/** KPI card with an optional visual on the right (gauge, ring, split bar). */
-function KpiWide({ label, value, tone, chip, hint, delta, visual, below }: { label: string; value: string; tone?: number; chip?: string; hint?: string; delta?: { text: string; good: boolean } | null; visual?: React.ReactNode; below?: React.ReactNode }) {
-  return (
-    <div className="premium-card flex min-w-0 items-start justify-between gap-3 rounded-[20px] border border-edge bg-card p-4">
-      <div className="min-w-0">
-        <div className="flex items-center gap-1.5 text-[12px] font-medium text-mute">
-          {label}
-          {chip && <span className="rounded-md bg-info/12 px-1.5 py-px text-[10px] font-medium text-info">{chip}</span>}
-        </div>
-        <div className={`mt-1.5 truncate font-mono text-[26px] font-semibold leading-none tracking-tight ${tone !== undefined ? signColor(tone) : "text-ink"}`}>{value}</div>
-        <div className="mt-2 flex min-h-[18px] flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-mute">
-          {delta && <span className={`rounded-md px-1.5 py-0.5 font-medium ${delta.good ? "bg-pos/10 text-pos" : "bg-neg/10 text-neg"}`}>{delta.text}</span>}
-          {hint && <span className="truncate">{hint}</span>}
-        </div>
-        {below && <div className="mt-2">{below}</div>}
-      </div>
-      {visual && <div className="hidden shrink-0 2xl:block">{visual}</div>}
-    </div>
-  );
-}
-
 function RecentList({ trades, currency, onOpen }: { trades: Trade[]; currency: string; onOpen: (t: Trade) => void }) {
   return (
     <Card className="p-0">
@@ -194,13 +174,15 @@ function RecentList({ trades, currency, onOpen }: { trades: Trade[]; currency: s
           {trades.map((t) => (
             <li key={t.id}>
               <button onClick={() => onOpen(t)} className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-hover">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
+                <span className={`chip h-9 w-9 rounded-full ${t.direction === "long" ? "bg-long/15 text-long" : "bg-short/15 text-short"}`} aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d={t.direction === "long" ? "M7 17L17 7M9 7h8v8" : "M7 7l10 10M17 9v8H9"} /></svg>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
                     {t.pair}
-                    <span className={`text-[10px] font-semibold uppercase ${t.direction === "long" ? "text-pos" : "text-neg"}`}>{t.direction === "long" ? "Long" : "Short"}</span>
                     {t.needsReview && <Badge tone="warn">Review</Badge>}
                   </div>
-                  <div className="text-[11px] text-mute">{fmtDate(t.date)}</div>
+                  <div className="text-[12px] text-mute">{t.direction === "long" ? "Long" : "Short"}, {fmtDate(t.date)}</div>
                 </div>
                 <div className="text-right">
                   <div className={`font-mono text-[13px] font-medium ${signColor(t.pnl)}`}>{fmtMoney(t.pnl, currency)}</div>
@@ -294,8 +276,8 @@ export default function DashboardPage() {
   const recent = useMemo(() => [...trades].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7), [trades]);
   const insights = useMemo(() => buildInsights(trades, strategies), [trades, strategies]);
   const reviewedToday = reviews.some((r) => r.date === todayKey());
-  const expectancy = trades.length ? stats.netPnl / trades.length : 0;
   const hasPrev = win.prevFrom !== null && prevTrades.length > 0;
+  const lead = hasPrev ? pctDelta(stats.netPnl, prev.netPnl, win.prevLabel) : null;
   const name = profile?.displayName?.trim();
 
   const dayWon = daily.filter((d) => d.pnl > 0).length;
@@ -321,15 +303,13 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        hero
-        eyebrow="Dashboard"
         title={`${greeting()}${name ? `, ${name}` : ""}`}
-        description={`${win.label} · ${stats.total} trade${stats.total === 1 ? "" : "s"}`}
+        description={`${win.label}, ${stats.total} trade${stats.total === 1 ? "" : "s"}`}
         actions={
           <>
             <Tabs tabs={[...RANGES]} active={range} onChange={(t) => setRange(t as Range)} />
             <Link href="/accounts"><Button variant="ghost">Import</Button></Link>
-            <Button onClick={() => setLogOpen(true)}>New trade</Button>
+            <Button variant="pop" onClick={() => setLogOpen(true)}>New trade</Button>
           </>
         }
       />
@@ -345,32 +325,33 @@ export default function DashboardPage() {
       )}
       <WeeklyFocusBanner />
       {!reviewedToday && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-[20px] border border-edge bg-card px-5 py-3.5 sm:flex-row sm:items-center">
-          <div>
-            <div className="text-[13px] font-medium text-ink">You haven&apos;t reviewed today</div>
+        <div className="flex flex-col items-start justify-between gap-3 rounded-[20px] border border-edge bg-card px-4 py-3 sm:flex-row sm:items-center">
+          <IconChip d="M12 20h9 M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z" tone="info" />
+          <div className="flex-1">
+            <div className="text-[13px] font-semibold text-ink">You haven&apos;t reviewed today</div>
             <p className="text-[12px] text-mute">Two minutes of reflection at the close does more for your edge than another chart.</p>
           </div>
-          <Button size="sm" onClick={() => setReviewOpen(true)}>Write today&apos;s review</Button>
+          <Button size="sm" variant="ghost" onClick={() => setReviewOpen(true)}>Write today&apos;s review</Button>
         </div>
       )}
 
       {/* Headline numbers */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
-        <KpiWide label="Net P&L" chip={String(stats.total)} value={fmtMoney(stats.netPnl, currency)} tone={stats.netPnl} delta={hasPrev ? pctDelta(stats.netPnl, prev.netPnl, win.prevLabel) : null} hint={`${fmtMoney(expectancy, currency)} per trade · ${fmtR(stats.netRR)}`} />
-        <KpiWide label="Trade win %" value={fmtPct(stats.winRate)} delta={hasPrev ? diffDelta(`${stats.winRate - prev.winRate >= 0 ? "+" : "−"}${Math.abs(stats.winRate - prev.winRate).toFixed(1)} pp`, stats.winRate - prev.winRate) : null} hint={hasPrev ? undefined : `${stats.wins}W · ${stats.breakevens}BE · ${stats.losses}L`} visual={<SemiGauge won={stats.wins} even={stats.breakevens} lost={stats.losses} label={`${stats.wins} wins, ${stats.breakevens} breakeven, ${stats.losses} losses`} />} />
-        <KpiWide label="Profit factor" value={fmtPF(stats.profitFactor)} delta={hasPrev && Number.isFinite(stats.profitFactor) && Number.isFinite(prev.profitFactor) ? diffDelta(`${stats.profitFactor - prev.profitFactor >= 0 ? "+" : "−"}${Math.abs(stats.profitFactor - prev.profitFactor).toFixed(2)}`, stats.profitFactor - prev.profitFactor) : null} hint={hasPrev ? undefined : "gross win ÷ gross loss"} visual={<ShareRing good={grossWin} bad={grossLoss} label={`Gross profit ${fmtMoney(grossWin, currency)}, gross loss ${fmtMoney(grossLoss, currency)}`} />} />
-        <KpiWide label="Day win %" value={daily.length ? fmtPct(dayWinRate) : "—"} hint={`${daily.length} trading day${daily.length === 1 ? "" : "s"}`} visual={<SemiGauge won={dayWon} even={dayEven} lost={dayLost} label={`${dayWon} winning days, ${dayEven} flat, ${dayLost} losing`} />} />
-        <KpiWide label="Avg win / loss" value={wlRatio ? wlRatio.toFixed(2) : "—"} hint={`${fmtMoney(avgWinAmt, currency)} / ${fmtMoney(avgLossAmt, currency)}`} below={<SplitBar win={avgWinAmt} loss={avgLossAmt} />} />
+      <div className="grid gap-4 xl:grid-cols-12">
+        <div className="grid xl:col-span-5">
+          <ResultCard label={`Net result, ${win.label.toLowerCase()}`} trades={trades} currency={currency} delta={lead && <Delta delta={lead} />} />
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:col-span-7">
+          <KpiWide label="Trade win rate" icon="M12 22a10 10 0 100-20 10 10 0 000 20z M12 16a4 4 0 100-8 4 4 0 000 8z" tone="pos" value={fmtPct(stats.winRate)} delta={hasPrev ? diffDelta(`${stats.winRate - prev.winRate >= 0 ? "+" : "−"}${Math.abs(stats.winRate - prev.winRate).toFixed(1)} pp`, stats.winRate - prev.winRate) : null} hint={hasPrev ? undefined : `${stats.wins} won, ${stats.losses} lost`} visual={<SemiGauge won={stats.wins} even={stats.breakevens} lost={stats.losses} label={`${stats.wins} wins, ${stats.breakevens} breakeven, ${stats.losses} losses`} />} />
+          <KpiWide label="Profit factor" icon="M4 20V10 M10 20V4 M16 20v-7 M22 20H2" tone="lime" value={fmtPF(stats.profitFactor)} delta={hasPrev && Number.isFinite(stats.profitFactor) && Number.isFinite(prev.profitFactor) ? diffDelta(`${stats.profitFactor - prev.profitFactor >= 0 ? "+" : "−"}${Math.abs(stats.profitFactor - prev.profitFactor).toFixed(2)}`, stats.profitFactor - prev.profitFactor) : null} hint={hasPrev ? undefined : "won for every 1 lost"} visual={<ShareRing good={grossWin} bad={grossLoss} label={`Gross profit ${fmtMoney(grossWin, currency)}, gross loss ${fmtMoney(grossLoss, currency)}`} />} />
+          <KpiWide label="Day win rate" icon="M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4" tone="info" value={daily.length ? fmtPct(dayWinRate) : "—"} hint={`${daily.length} trading day${daily.length === 1 ? "" : "s"}`} visual={<SemiGauge won={dayWon} even={dayEven} lost={dayLost} label={`${dayWon} winning days, ${dayEven} flat, ${dayLost} losing`} />} />
+          <KpiWide label="Average win to loss" icon="M12 3v18 M5 7h14 M5 7l-3 7a3.2 3.2 0 006 0z M19 7l-3 7a3.2 3.2 0 006 0z" tone="warn" value={wlRatio ? wlRatio.toFixed(2) : "—"} hint={`${fmtMoney(avgWinAmt, currency)} / ${fmtMoney(avgLossAmt, currency)}`} below={<SplitBar win={avgWinAmt} loss={avgLossAmt} />} />
+        </div>
       </div>
 
-      {/* The feedback first: what your data says, and how consistent you are */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2"><InsightsPanel insights={insights} /></div>
-        <EdgeScoreCard score={edgeScore} />
-      </div>
+      <CalendarPanel />
 
       {/* Equity and daily P&L */}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <Card>
           <SectionTitle action={<Tabs tabs={["P&L", "R"]} active={chartMode} onChange={(t) => setChartMode(t as "P&L" | "R")} />}>{chartMode === "P&L" ? "Daily net cumulative P&L" : "Cumulative R"}</SectionTitle>
           {curve.length === 0 ? (
@@ -380,24 +361,28 @@ export default function DashboardPage() {
           )}
         </Card>
         <Card>
-          <SectionTitle>Net daily P&amp;L</SectionTitle>
-          <DailyPnlBars days={daily} currency={currency} height={260} />
+          <SectionTitle>Result by day</SectionTitle>
+          <DailyPnlBars days={daily} currency={currency} height={318} />
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <PeriodCard label="Today" trades={todayTrades} currency={currency} />
-        <PeriodCard label="This week" trades={weekTrades} currency={currency} />
-        <PeriodCard label="This month" trades={monthTrades} currency={currency} />
+      {/* What your data says, and how consistent you are */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2"><InsightsPanel insights={insights} /></div>
+        <EdgeScoreCard score={edgeScore} />
       </div>
 
-      {/* Recent trades + top playbook beside the P&L calendar */}
-      <div className="grid gap-4 xl:grid-cols-3">
-        <div className="space-y-4">
-          <RecentList trades={recent} currency={currency} onOpen={setSelected} />
-          <TopPlaybook trades={trades} currency={currency} />
+      <Card>
+        <div className="grid divide-y divide-edge md:grid-cols-3 md:divide-x md:divide-y-0">
+          <Period label="Today" trades={todayTrades} currency={currency} />
+          <Period label="This week" trades={weekTrades} currency={currency} />
+          <Period label="This month" trades={monthTrades} currency={currency} />
         </div>
-        <div className="min-w-0 xl:col-span-2"><CalendarPanel /></div>
+      </Card>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <RecentList trades={recent} currency={currency} onOpen={setSelected} />
+        <TopPlaybook trades={trades} currency={currency} />
       </div>
 
       <CapitalSplit currency={currency} />
