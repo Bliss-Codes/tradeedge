@@ -3,6 +3,7 @@
 import { Account, DayReview, MissedTrade, Snapshot, Strategy, Trade, EMPTY_SNAPSHOT, Profile } from "@/lib/types";
 import { supabase, SCREENSHOT_BUCKET } from "@/lib/supabase/client";
 import type { Backend } from "@/lib/data/backend";
+import type { TradeChart } from "@/lib/tradeChart";
 
 /**
  * Each entity is stored as a row { id (text, client-generated), user_id (uuid),
@@ -75,7 +76,16 @@ export class SupabaseBackend implements Backend {
       .upsert(ts.map((t) => ({ id: t.id, user_id: uid, data: t })));
     if (error) throw error;
   }
-  deleteTrades = (ids: string[]) => this.del(TABLES.trade, ids);
+  async deleteTrades(ids: string[]) {
+    await this.del(TABLES.trade, ids);
+    // Best effort: the charts table may not exist yet, and a leftover chart is harmless.
+    if (ids.length) await db().from("trade_charts").delete().in("trade_id", ids);
+  }
+  async fetchChart(tradeId: string): Promise<TradeChart | null> {
+    const { data, error } = await db().from("trade_charts").select("complete, measures, data").eq("trade_id", tradeId).maybeSingle();
+    if (error || !data) return null;
+    return { ...(data.data as Omit<TradeChart, "complete" | "measures">), complete: Boolean(data.complete), measures: data.measures ?? {} };
+  }
 
   upsertAccount = (a: Account) => this.put(TABLES.account, a.id, a);
   deleteAccount = (id: string) => this.del(TABLES.account, [id]);
@@ -109,7 +119,7 @@ export class SupabaseBackend implements Backend {
   }
 
   async replaceAll(snapshot: Snapshot) {
-    await this.clearAll();
+    await this.wipe();
     const uid = await userId();
     const sb = db();
     const ins = async (table: string, items: { id: string }[]) => {
@@ -128,6 +138,12 @@ export class SupabaseBackend implements Backend {
   }
 
   async clearAll() {
+    await this.wipe();
+    await db().from("trade_charts").delete().eq("user_id", await userId());
+  }
+
+  /** Everything except charts: a restored backup keeps the same trade ids, so its charts still fit. */
+  private async wipe() {
     const sb = db();
     const uid = await userId();
     // RLS already scopes to the user; the filter is belt-and-suspenders.

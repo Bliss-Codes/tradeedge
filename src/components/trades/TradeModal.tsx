@@ -415,7 +415,7 @@ export function TradeModal({
   const reactiveEmotion = t.emotionBefore === "FOMO" || t.emotionBefore === "Revenge" || t.emotionBefore === "Frustrated";
 
   // How-far-it-ran: label the two inputs for the outcome, and say what the numbers mean right away.
-  const isLoss = !t.rrUnknown && (t.rr < 0 || t.exitReason === "Stop Loss");
+  const isLoss = !t.rrUnknown && (t.rr < 0 || (t.exitReason === "Stop Loss" && t.rr === 0)) /* a trailed stop can close in profit */;
   const isWin = !t.rrUnknown && t.rr > 0 && !isLoss;
   const runNotes: { text: string; tone: "warn" | "info" }[] = [];
   if (isWin && t.maxFavorableR != null && t.maxFavorableR < t.rr - 0.01) {

@@ -6,6 +6,8 @@ import { useApp } from "@/stores/useApp";
 import { fmtDate, fmtMoney, fmtR, signColor, fmtTradeR, executionFindings, planCheck } from "@/lib/metrics";
 import { Button, Modal, OutcomePill, TagChip } from "@/components/ui/primitives";
 import { ImageThumb, Lightbox } from "@/components/trades/Images";
+import { TradeChartPanel, useTradeChart } from "@/components/trades/TradeChart";
+import { chartRuns } from "@/lib/tradeChart";
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -42,6 +44,8 @@ export function TradeDetail({
   const [revealed, setRevealed] = useState(!replay);
   const [lightbox, setLightbox] = useState<{ ids: string[]; index: number } | null>(null);
 
+  const chart = useTradeChart(trade);
+
   useEffect(() => {
     setRevealed(!replay);
   }, [trade?.id, replay]);
@@ -60,10 +64,17 @@ export function TradeDetail({
   if (!trade) return null;
   const strategy = strategies.find((s) => s.id === trade.strategyId);
   const account = accounts.find((a) => a.id === trade.accountId);
+  // The chart shows these two already; keep the rows only for numbers you typed that differ from it.
+  const runs = chart ? chartRuns(trade, chart.measures) : null;
+  const near = (a?: number, b?: number) => a !== undefined && b !== undefined && Math.abs(a - b) < 0.02;
+  const showBest = revealed && trade.maxFavorableR !== undefined && !near(trade.maxFavorableR, runs?.best === undefined ? undefined : Math.max(0, runs.best));
+  const showAfter = revealed && trade.maxAfterExitR !== undefined && !near(trade.maxAfterExitR, runs?.afterBest);
 
   return (
     <Modal open onClose={onClose} title={`${trade.pair} · ${trade.direction === "long" ? "Long" : "Short"}`} wide>
       <div className="space-y-6">
+        <TradeChartPanel trade={trade} chart={chart} revealed={revealed} />
+
         {/* The setup — always visible */}
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div>
@@ -104,11 +115,11 @@ export function TradeDetail({
             {!trade.fieldValues && trade.entryModel && <Row label="Entry model" value={trade.entryModel} />}
             {!trade.fieldValues && trade.poiType && <Row label="POI" value={trade.poiType} />}
             {!trade.fieldValues && trade.liquidityTaken && <Row label="Liquidity taken" value={trade.liquidityTaken} />}
-            {trade.exitReason && <Row label="Exit reason" value={trade.exitReason} />}
-            {trade.maxFavorableR !== undefined && (
+            {revealed && trade.exitReason && <Row label="Exit reason" value={trade.exitReason} />}
+            {showBest && trade.maxFavorableR !== undefined && (
               <Row label={trade.pnl < 0 ? "Ran for you before the stop" : "Best before close"} value={<span className="font-mono">{fmtR(trade.maxFavorableR)}</span>} />
             )}
-            {trade.maxAfterExitR !== undefined && (
+            {showAfter && trade.maxAfterExitR !== undefined && (
               <Row
                 label={trade.pnl < 0 ? "After the stop it reached" : "After your exit it reached"}
                 value={

@@ -68,6 +68,7 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
   const [busy, setBusy] = useState(false);
   const [linkedAccountId, setLinkedAccountId] = useState<string | null>(null);
   const [serverReady, setServerReady] = useState<boolean | null>(null);
+  const [chartsReady, setChartsReady] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -85,6 +86,7 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
       .then((r) => r.json())
       .then((j) => setServerReady(Boolean(j?.configured?.SUPABASE_SERVICE_ROLE_KEY && j?.configured?.NEXT_PUBLIC_SUPABASE_URL)))
       .catch(() => setServerReady(null));
+    if (supabase) void supabase.from("trade_charts").select("trade_id").limit(1).then(({ error: err }) => setChartsReady(!err));
   }, [open, view]);
 
   if (!open) return null;
@@ -155,6 +157,23 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
     }
   };
 
+  /** A new MT5 login for the same account: retire the old link, so the next EA file pairs with the new login. */
+  const replaceLink = async (link: { token: string; account_id: string }) => {
+    if (!supabase) return;
+    setMsg(null);
+    setBusy(true);
+    try {
+      const { error: err } = await supabase.from("mt5_links").insert({ token: newToken(), account_id: link.account_id });
+      if (err) { setMsg(err.message); return; }
+      const { error: old } = await supabase.from("mt5_links").update({ revoked: true }).eq("token", link.token);
+      if (old) { setMsg(old.message); return; }
+      await refresh();
+      setLinkedAccountId(link.account_id);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const activeLink = links.find((l) => l.account_id === (linkedAccountId ?? (view === "mt5" && initialAccountId ? initialAccountId : "")) && !l.revoked);
   const state = linkState(activeLink);
   const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -206,6 +225,11 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
                       The server can&apos;t receive syncs yet. In Vercel → Settings → Environment Variables add <span className="font-mono">SUPABASE_SERVICE_ROLE_KEY</span> (Supabase → Settings → API → service_role), then redeploy. One time only.
                     </div>
                   )}
+                  {chartsReady === false && (
+                    <div className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-xs text-warn">
+                      To get a chart with every trade, run <span className="font-mono">supabase/20261227_trade_charts.sql</span> in the Supabase SQL editor. One time only. Trades sync either way.
+                    </div>
+                  )}
                   {error && <div className="rounded-xl border border-warn/40 bg-warn/10 p-3 text-xs text-warn">{error}</div>}
 
                   {!activeLink ? (
@@ -235,7 +259,8 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
 
                       {state === "online" ? (
                         <div className="rounded-xl border border-pos/40 bg-pos/10 p-3 text-sm text-pos">
-                          Connected. Recent history is backfilling now, and every trade you close will appear on its own.
+                          Connected. Recent history is backfilling now, and every trade you close will appear on its own, with its chart.
+                          <p className="mt-2 text-xs text-sub">Installed your EA before 27 Dec 2026? <button type="button" onClick={downloadEa} className="text-accent underline">Download the new one</button> and compile it over the old file to get charts and correct R after moving a stop.</p>
                         </div>
                       ) : (
                         <ol className="space-y-3 text-sm text-sub">
@@ -259,7 +284,13 @@ export function ConnectDrawer({ open, onClose, onManual, initialAccountId, initi
                           </li>
                         </ol>
                       )}
-                      <p className="text-[11px] text-mute">Using several MT5 logins? Repeat this for each account, each gets its own EA file. Some prop firms restrict EAs, so check yours. This one only reads closed trades and never places orders.</p>
+                      {activeLink.login && (
+                        <p className="text-xs text-mute">
+                          This link only accepts trades from MT5 login {activeLink.login}. New login for this account?{" "}
+                          <button type="button" disabled={busy} onClick={() => replaceLink(activeLink)} className="text-accent underline">Make a new link</button>, then download the EA again. The old EA file stops working.
+                        </p>
+                      )}
+                      <p className="text-[11px] text-mute">Using several MT5 logins? Repeat this for each account, each gets its own EA file. Some prop firms restrict EAs, so check yours. This one only reads your trades and price history. It never places, changes or closes a trade.</p>
                     </>
                   )}
                 </>

@@ -1,6 +1,7 @@
 "use client";
 
 import { Account, DayReview, MissedTrade, Snapshot, Strategy, Trade, EMPTY_SNAPSHOT, Profile } from "@/lib/types";
+import type { TradeChart } from "@/lib/tradeChart";
 import { isSupabaseEnabled } from "@/lib/supabase/client";
 import { SupabaseBackend } from "@/lib/supabase/backend";
 
@@ -20,6 +21,8 @@ export interface Backend {
   upsertTrade(t: Trade): Promise<void>;
   upsertTrades(ts: Trade[]): Promise<void>;
   deleteTrades(ids: string[]): Promise<void>;
+  /** Candles for a synced trade, or null. They come from the MT5 EA, so only cloud mode has them. */
+  fetchChart(tradeId: string): Promise<TradeChart | null>;
 
   upsertAccount(a: Account): Promise<void>;
   deleteAccount(id: string): Promise<void>;
@@ -85,6 +88,9 @@ class LocalBackend implements Backend {
     this.mutate((s) => {
       s.trades = s.trades.filter((x) => !drop.has(x.id));
     });
+  }
+  async fetchChart() {
+    return null;
   }
   async upsertAccount(a: Account) {
     this.mutate((s) => {

@@ -235,7 +235,7 @@ export interface Trade {
    * How far price went after you were out, in R from entry (same scale as
    * maxFavorableR). A 2R TP that price carried to 5R is 5. A stop-out that
    * then reversed to +3R is 3. Answers "is my target too close?" and "was my
-   * stop too tight?". Entered manually.
+   * stop too tight?". Comes from MT5 sync; entered manually otherwise.
    */
   maxAfterExitR?: number;
   stopLoss?: number;
