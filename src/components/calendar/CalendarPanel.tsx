@@ -121,23 +121,24 @@ export function CalendarPanel() {
         type="button"
         onClick={() => setOpenDay(k)}
         aria-label={`${date.toDateString()}, ${ts.length ? `${plural(ts.length, "trade")}, ${result.text}` : "no trades"}${reviewedDays.has(k) ? ", reviewed" : ""}`}
-        className={`relative flex min-h-[64px] flex-col items-end rounded-lg border p-1 text-right transition-[border-color,filter] hover:brightness-105 sm:min-h-[112px] sm:rounded-xl sm:p-3 ${tone}`}
+        className={`relative flex min-h-[64px] flex-col items-end rounded-lg border p-1 text-right transition-[border-color,filter] hover:brightness-105 sm:min-h-[76px] sm:rounded-xl sm:px-2.5 sm:py-2 ${tone}`}
       >
         <span className="flex w-full items-center gap-1.5">
           {weekly && <span className="text-[12px] font-medium text-sub">{WEEKDAYS[(date.getDay() + 6) % 7]}</span>}
           {reviewedDays.has(k) && (
-            <svg className="h-3 w-3 shrink-0 text-ink/80 sm:h-[18px] sm:w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg className="h-3 w-3 shrink-0 text-ink/80 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M6 5h12a2 2 0 012 2v12a2 2 0 01-2 2H6a2 2 0 01-2-2V7a2 2 0 012-2z M8 3v4 M16 3v4 M8 12h8 M8 16h5" />
             </svg>
           )}
-          <span className={`ml-auto grid h-5 min-w-5 place-items-center rounded-full text-[11px] sm:h-6 sm:min-w-6 sm:text-[13px] ${k === today ? "bg-lime font-semibold text-onlime" : ts.length ? "font-medium text-ink" : "text-mute"}`}>{date.getDate()}</span>
+          <span className={`ml-auto grid h-5 min-w-5 place-items-center rounded-full text-[11px] sm:text-[12px] ${k === today ? "bg-lime font-semibold text-onlime" : ts.length ? "font-medium text-ink" : "text-mute"}`}>{date.getDate()}</span>
         </span>
         {ts.length > 0 && (
           <>
-            <span className="mt-1 whitespace-nowrap font-mono text-[10px] font-bold leading-tight tracking-tighter text-ink sm:text-[15px] xl:hidden">{result.brief}</span>
-            <span className="mt-1 hidden max-w-full truncate font-mono text-[17px] font-bold leading-tight tracking-tight text-ink xl:block">{result.text}</span>
-            <span className="hidden text-[12px] leading-snug text-ink/85 sm:block">{plural(ts.length, "trade")}</span>
-            {result.value !== 0 && <span className="hidden text-[12px] leading-snug text-ink/70 sm:block">{fmtPct(computeStats(ts).winRate)}</span>}
+            <span className="mt-1 whitespace-nowrap font-mono text-[10px] font-bold leading-tight tracking-tighter text-ink sm:mt-0 sm:text-[14px] xl:hidden">{result.brief}</span>
+            <span className="hidden max-w-full truncate font-mono text-[15px] font-bold leading-tight tracking-tight text-ink xl:block">{result.text}</span>
+            <span className="hidden max-w-full truncate text-[11px] leading-snug text-ink/80 sm:block">
+              {plural(ts.length, "trade")}{result.value !== 0 && <span className="hidden xl:inline">, {Math.round(computeStats(ts).winRate)}%</span>}
+            </span>
           </>
         )}
       </button>
@@ -170,10 +171,9 @@ export function CalendarPanel() {
     const weekCard = (w: number, cls: string) => {
       const result = resultOf(weeks[w].trades, currency);
       return (
-        <div key={w} className={`flex-col justify-center rounded-xl border border-edge bg-card px-3 py-3 xl:px-4 ${cls}`}>
-          <div className="text-[13px] text-sub">Week {w + 1}</div>
-          <div className={`mt-0.5 truncate font-mono text-[17px] font-semibold leading-tight tracking-tight xl:text-[20px] ${weeks[w].days ? signColor(result.value) : "text-mute"}`}>{result.text}</div>
-          <div className="mt-2 w-fit rounded-full bg-info/12 px-2.5 py-0.5 text-[12px] font-medium text-info">{plural(weeks[w].days, "day")}</div>
+        <div key={w} className={`flex-col justify-center rounded-xl border border-edge bg-card px-3 py-2 ${cls}`}>
+          <div className="flex items-center justify-between gap-1 whitespace-nowrap text-[12px] text-sub">Week {w + 1}<span className="rounded-full bg-info/12 px-1.5 py-px text-[11px] font-medium text-info">{plural(weeks[w].days, "day")}</span></div>
+          <div className={`mt-1 truncate font-mono text-[17px] font-semibold leading-tight tracking-tight ${weeks[w].days ? signColor(result.value) : "text-mute"}`}>{result.text}</div>
         </div>
       );
     };
@@ -181,7 +181,7 @@ export function CalendarPanel() {
     body = (
       <>
         <div className={`mb-1 sm:mb-1.5 ${cols}`}>
-          {WEEKDAYS.map((d) => <div key={d} className="rounded-lg border border-edge py-1.5 text-center text-[11px] font-semibold text-ink sm:rounded-xl sm:py-2.5 sm:text-[13px]">{d}</div>)}
+          {WEEKDAYS.map((d) => <div key={d} className="rounded-lg border border-edge py-1.5 text-center text-[11px] font-semibold text-ink sm:py-1.5 sm:text-[12px]">{d}</div>)}
         </div>
         <div className="space-y-1 sm:space-y-1.5">
           {weekRows.map((row, w) => (
@@ -263,7 +263,7 @@ export function CalendarPanel() {
   return (
     <>
       <Card className="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-edge px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-edge px-4 py-2.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="flex items-center">
               <Step label="Previous" d="M14.5 6l-6 6 6 6z" onClick={() => move(-1)} />
@@ -283,7 +283,7 @@ export function CalendarPanel() {
             <Tabs tabs={["Daily", "Weekly", "Monthly"]} active={view} onChange={setView} />
           </div>
         </div>
-        <div className="p-3 sm:p-5">{body}</div>
+        <div className="p-3 sm:p-4">{body}</div>
       </Card>
 
       {openDay && (

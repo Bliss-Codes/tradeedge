@@ -616,11 +616,19 @@ function isSameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
 
+/**
+ * What these trades made or lost today. A result belongs to the day the trade closed, so a loss
+ * on a position held overnight counts against today's limit, as it does at the prop firm.
+ */
+export function resultToday(trades: Trade[], now = new Date()): { pnl: number; trades: number } {
+  const closed = trades.filter((t) => isSameDay(new Date(t.closeDate ?? t.date), now));
+  return { pnl: closed.reduce((s, t) => s + t.pnl, 0), trades: closed.length };
+}
+
 /** Evaluate an account's daily-loss and drawdown limits against its trades. */
 export function riskStatus(account: Account, trades: Trade[]): RiskStatus {
   const acctTrades = trades.filter((t) => t.accountId === account.id);
-  const today = new Date();
-  const todayPnl = acctTrades.filter((t) => isSameDay(new Date(t.date), today)).reduce((s, t) => s + t.pnl, 0);
+  const todayPnl = resultToday(acctTrades).pnl;
   const dailyLoss = todayPnl < 0 ? -todayPnl : 0;
 
   // Drawdown from peak equity over the account's history.

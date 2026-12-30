@@ -12,7 +12,7 @@ const dayName = (key: string, year = false) =>
  * The lead card. Everything on it comes from one list, the result of each trading day added up,
  * so the line always ends on the headline number. Pointing at a day turns the card to that day.
  */
-export function ResultCard({ label, trades, currency, delta }: { label: string; trades: Trade[]; currency: string; delta?: ReactNode }) {
+export function ResultCard({ label, trades, currency, delta, chartHeight = 100 }: { label: string; trades: Trade[]; currency: string; delta?: ReactNode; chartHeight?: number }) {
   const id = useId();
   const [hover, setHover] = useState<number | null>(null);
 
@@ -56,7 +56,7 @@ export function ResultCard({ label, trades, currency, delta }: { label: string; 
   const chip = "rounded-full bg-raised px-2.5 py-0.5";
 
   return (
-    <section className="feature-card relative flex flex-col overflow-hidden rounded-[20px] p-5 sm:p-6" aria-label={label}>
+    <section className="feature-card relative flex flex-col overflow-hidden rounded-[18px] p-4 sm:px-5" aria-label={label}>
       <div className="flex items-start justify-between gap-3">
         <div className="text-[13px] font-medium text-sub">{day ? `Total on ${dayName(day.date, true)}` : label}</div>
         {n > 0 && top > 0 && (
@@ -65,8 +65,9 @@ export function ResultCard({ label, trades, currency, delta }: { label: string; 
             : <span className="shrink-0 rounded-full bg-raised px-2.5 py-0.5 text-[12px] font-medium text-ink">{money(top - total).replace(/^\+/, "")} below its high</span>
         )}
       </div>
-      <div className="mt-2 truncate font-mono text-[40px] font-semibold leading-none tracking-[-0.035em] text-ink sm:text-[48px]">{money(day ? totals[point] : total)}</div>
-      <div className="mt-4 flex min-h-[22px] flex-wrap items-center gap-1.5 text-[12px] font-medium text-ink">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="truncate font-mono text-[32px] font-semibold leading-none tracking-[-0.035em] text-ink sm:text-[36px]">{money(day ? totals[point] : total)}</div>
+      <div className="flex min-h-[22px] flex-wrap items-center gap-1.5 text-[12px] font-medium text-ink">
         {day ? (
           <>
             <span className={`${chip} ${day.pnl < 0 ? "text-neg" : day.pnl > 0 ? "text-pos" : ""}`}>{day.pnl > 0 && !inR ? "+" : ""}{money(day.pnl)} that day</span>
@@ -80,12 +81,13 @@ export function ResultCard({ label, trades, currency, delta }: { label: string; 
           </>
         )}
       </div>
+      </div>
 
       {n === 0 ? (
-        <div className="flex min-h-[170px] flex-1 items-center justify-center text-[13px] text-mute">No trades in this range.</div>
+        <div className="flex min-h-[120px] flex-1 items-center justify-center text-[13px] text-mute">No trades in this range.</div>
       ) : (
         <>
-          <div className="mt-5 flex min-h-[145px] flex-1" role="img" aria-label={`Running total over ${n} trading days, ending at ${money(total)}. High point ${money(top)}, biggest drop ${money(dip)}.`}>
+          <div className="mt-4 flex flex-1" style={{ minHeight: chartHeight }} role="img" aria-label={`Running total over ${n} trading days, ending at ${money(total)}. High point ${money(top)}, biggest drop ${money(dip)}.`}>
             <div className="relative w-11 shrink-0">
               {ticks.map((t) => <span key={t} className="absolute left-0 -translate-y-1/2 font-mono text-[11px] text-mute" style={{ top: `${y(t)}%` }}>{axis(t)}</span>)}
             </div>
@@ -112,21 +114,23 @@ export function ResultCard({ label, trades, currency, delta }: { label: string; 
               <span className="dot-in absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-ink/15" style={{ left: `${x(point)}%`, top: `${y(totals[point])}%`, background: color(totals[point]) }} />
             </div>
           </div>
-          <div className="relative ml-11 mr-1.5 mt-3 h-4 text-[11px] text-mute" aria-hidden="true">
+          <div className="relative ml-11 mr-1.5 mt-2 h-4 text-[11px] text-mute" aria-hidden="true">
             {labels.map((i, k) => (
               <span key={i} className="absolute whitespace-nowrap" style={{ left: `${x(i)}%`, transform: `translateX(${i === n ? "-100%" : k === 0 ? "0" : "-50%"})` }}>{dayName(days[i - 1].date)}</span>
             ))}
           </div>
-          <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-ink/12 pt-3.5">
+          <dl className="mt-2 grid grid-cols-3 gap-3 border-t border-ink/12 pt-2.5">
             {([
               ["High point", top > 0 ? money(top) : "None yet", topAt > 0 ? dayName(days[topAt - 1].date) : "still under zero"],
               ["Biggest drop", dip < 0 ? money(dip) : "None", dip < 0 ? "high to low" : "no pullback yet"],
               ["Best day", best.pnl > 0 ? money(best.pnl) : "None yet", best.pnl > 0 ? dayName(best.date) : "no winning day"],
             ] as const).map(([k, v, note]) => (
               <div key={k} className="min-w-0">
-                <dt className="text-[12px] text-sub">{k}</dt>
-                <dd className="mt-1 truncate font-mono text-[14px] font-semibold text-ink sm:text-[15px]">{v}</dd>
-                <dd className="mt-0.5 truncate text-[11px] text-mute">{note}</dd>
+                <dt className="truncate text-[11px] text-sub">{k}</dt>
+                <dd className="flex flex-wrap items-baseline gap-x-1.5">
+                  <span className="font-mono text-[14px] font-semibold text-ink">{v}</span>
+                  <span className="truncate text-[11px] text-mute">{note}</span>
+                </dd>
               </div>
             ))}
           </dl>

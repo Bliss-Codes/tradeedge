@@ -6,6 +6,7 @@
 // from the Account and its Trades, so the jsonb snapshot needs no new tables.
 
 import { Account, Trade } from "@/lib/types";
+import { resultToday } from "@/lib/metrics";
 
 export type ChallengePhase = "Phase 1" | "Phase 2" | "Funded";
 export const CHALLENGE_PHASES: ChallengePhase[] = ["Phase 1", "Phase 2", "Funded"];
@@ -147,9 +148,6 @@ export interface ChallengeState {
   benchmark?: BenchmarkInfo; // Funded phase only
 }
 
-const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-
 const dayKey = (iso: string) => iso.slice(0, 10);
 
 export function computeChallengeState(account: Account, allTrades: Trade[]): ChallengeState | null {
@@ -185,8 +183,7 @@ export function computeChallengeState(account: Account, allTrades: Trade[]): Cha
   const ddUsed = config.drawdownMode === "trailing" ? Math.max(0, peak - equity) : Math.max(0, start - equity);
   const ddRemaining = Math.max(0, ddLimit - ddUsed);
 
-  const today = new Date();
-  const todayPnl = trades.filter((t) => sameDay(new Date(t.date), today)).reduce((s, t) => s + t.pnl, 0);
+  const todayPnl = resultToday(trades).pnl;
   const todayLossUsed = todayPnl < 0 ? -todayPnl : 0;
   const dailyLimit = (config.dailyLossPct / 100) * start;
   const personalDailyStop = ((config.personalDailyStopPct ?? config.dailyLossPct / 2) / 100) * start;

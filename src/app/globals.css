@@ -141,9 +141,8 @@
 .nav-item { position: relative; }
 /* Calendar days: a solid tint with an edge in the same colour. */
 .day-pos { background: rgb(var(--pos) / .15); border-color: rgb(var(--pos) / .8); }
-.day-neg { background: rgb(var(--neg) / .15); border-color: rgb(var(--neg) / .75); }
+.day-neg { background: rgb(var(--neg) / .13); border-color: rgb(var(--neg) / .6); }
 .day-even { background: rgb(var(--info) / .13); border-color: rgb(var(--info) / .7); }
-:root:not([data-theme="light"]) .day-neg { background: rgb(96 32 29); }
 :root:not([data-theme="light"]) .day-even { background: rgb(30 42 74); }
 /* Icon tiles: a tint of their own colour, so a row of numbers is easy to tell apart. */
 .chip { display: grid; place-items: center; flex-shrink: 0; }

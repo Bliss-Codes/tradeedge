@@ -11,9 +11,9 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function SectionTitle({ children, action, tight = false }: { children: ReactNode; action?: ReactNode; tight?: boolean }) {
   return (
-    <div className="mb-4 flex min-h-[24px] items-center justify-between gap-3">
+    <div className={`${tight ? "mb-2.5" : "mb-4"} flex min-h-[24px] items-center justify-between gap-3`}>
       <h2 className="section-title text-[15px] font-semibold tracking-tight text-ink">{children}</h2>
       {action}
     </div>

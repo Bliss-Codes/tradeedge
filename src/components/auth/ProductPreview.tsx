@@ -33,7 +33,7 @@ export function ProductPreview({ className = "" }: { className?: string }) {
           <span className="rounded-full bg-hover px-3 py-1 text-[12px] font-medium text-sub">Example journal</span>
         </div>
         <div className="grid grid-cols-[1.32fr_1fr] gap-3.5">
-          <ResultCard label="Net result, June" trades={trades} currency="USD" />
+          <ResultCard label="Net result, June" trades={trades} currency="USD" chartHeight={130} />
           <div className="grid gap-3.5">
             <KpiWide label="Trade win rate" icon="M12 22a10 10 0 100-20 10 10 0 000 20z M12 16a4 4 0 100-8 4 4 0 000 8z" tone="pos" value={fmtPct(stats.winRate)} hint={`${stats.wins} won, ${stats.losses} lost`} visual={<SemiGauge won={stats.wins} even={stats.breakevens} lost={stats.losses} label="" />} />
             <KpiWide label="Profit factor" icon="M4 20V10 M10 20V4 M16 20v-7 M22 20H2" tone="lime" value={fmtPF(stats.profitFactor)} hint="won for every 1 lost" visual={<ShareRing good={won} bad={lost} label="" />} />

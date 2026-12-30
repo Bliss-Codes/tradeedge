@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Button, Card } from "@/components/ui/primitives";
+import { Avatar } from "@/components/ui/Avatars";
 
 const STEPS = [
   { href: "/accounts", title: "Bring in your trades", body: "Import your MT5 history, or connect MT5 so new trades arrive by themselves.", cta: "Add an account", icon: "M12 3v12 M7 10l5 5 5-5 M4 21h16" },
@@ -29,6 +30,14 @@ export function Welcome({ name, onSample }: { name?: string; onSample: () => voi
           </Link>
         ))}
       </Card>
+      <Link href="/settings" className="group mt-4 flex items-center gap-4 rounded-[20px] border border-edge bg-card px-5 py-4 transition-colors hover:bg-hover/60">
+        <Avatar className="h-10 w-10 text-[13px]" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-ink">Choose your name and picture</span>
+          <span className="mt-0.5 block text-[13px] text-sub">Pick a ready-made avatar or upload your own photo.</span>
+        </span>
+        <span className="hidden shrink-0 text-[13px] font-medium text-accent sm:block">Choose<span className="ml-1.5 inline-block transition-transform group-hover:translate-x-1" aria-hidden="true">→</span></span>
+      </Link>
       <div className="mt-5 flex flex-wrap items-center gap-3 text-[13px] text-sub">
         Just looking around? <Button size="sm" variant="ghost" onClick={onSample}>Load sample data</Button>
       </div>

@@ -10,6 +10,7 @@ import { Snapshot } from "@/lib/types";
 import { MentorShare } from "@/components/settings/MentorShare";
 import { LoginSettings } from "@/components/settings/LoginSettings";
 import { AiAccess } from "@/components/settings/AiAccess";
+import { Avatar, AvatarChoices } from "@/components/ui/Avatars";
 
 function ThemeSetting() {
   const theme = useThemeChoice();
@@ -62,7 +63,14 @@ export default function SettingsPage() {
               <Field label="Display name">
                 <Input value={state.profile?.displayName ?? ""} onChange={(e) => state.setProfile({ displayName: e.target.value || undefined })} placeholder="Trader" />
               </Field>
-              <p className="mt-2 text-[12px] text-mute">Shown in your profile menu and on the dashboard. To change your picture, open the menu at the top right.</p>
+              <p className="mt-2 text-[12px] text-mute">Shown in your profile menu and on the dashboard.</p>
+              <div className="mt-5 border-t border-edge pt-5">
+                <div className="text-[12px] font-medium text-sub">Picture</div>
+                <div className="mt-3 flex flex-col gap-6 sm:flex-row">
+                  <Avatar className="h-20 w-20 text-[24px]" />
+                  <AvatarChoices className="w-full max-w-[380px]" />
+                </div>
+              </div>
             </Card>
             <LoginSettings />
             <Card>

@@ -24,7 +24,7 @@ export function SemiGauge({ won, even, lost, label }: { won: number; even: numbe
   const span = 180 - GAP * (segs.filter((s) => s.n > 0).length - 1);
   return (
     <div className="flex shrink-0 flex-col items-center" role="img" aria-label={label}>
-      <svg viewBox="0 0 100 56" className="w-[84px] min-[1400px]:w-[112px]" aria-hidden="true">
+      <svg viewBox="0 0 100 56" className="w-[84px]" aria-hidden="true">
         <path d={arc(50, 52, 40, 180, 360)} className="stroke-hover" strokeWidth="8" fill="none" strokeLinecap="round" />
         {total > 0 &&
           segs.map((s, i) => {
@@ -35,7 +35,7 @@ export function SemiGauge({ won, even, lost, label }: { won: number; even: numbe
             return <path key={i} d={d} className={s.cls} strokeWidth="8" fill="none" strokeLinecap="round" />;
           })}
       </svg>
-      <div className="-mt-1 flex gap-1 text-[10px] font-medium min-[1400px]:text-[11px]">
+      <div className="-mt-1 flex gap-1 text-[10px] font-medium">
         {segs.map((s, i) => <span key={i} className={`min-w-[22px] rounded-full px-1.5 py-px text-center ${s.pill}`}>{s.n}</span>)}
       </div>
     </div>
@@ -49,7 +49,7 @@ export function ShareRing({ good, bad, label }: { good: number; bad: number; lab
   const C = 2 * Math.PI * R;
   const share = total > 0 ? good / total : 0;
   return (
-    <svg viewBox="0 0 58 58" role="img" aria-label={label} className="w-[58px] shrink-0 min-[1400px]:w-[80px]">
+    <svg viewBox="0 0 58 58" role="img" aria-label={label} className="w-[56px] shrink-0">
       <circle cx="29" cy="29" r={R} fill="none" className="stroke-neg" strokeWidth="6" opacity={total > 0 ? 1 : 0.25} />
       {total > 0 && (
         <circle cx="29" cy="29" r={R} fill="none" className="stroke-pos" strokeWidth="6" strokeLinecap="round"
