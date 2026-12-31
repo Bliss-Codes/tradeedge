@@ -31,7 +31,7 @@ export function Avatar({ className }: { className: string }) {
 }
 
 /** Pick a ready-made picture, upload one, or go back to initials. Saved the moment it is chosen. */
-export function AvatarChoices({ onDone, className = "" }: { onDone?: () => void; className?: string }) {
+export function AvatarChoices({ compact = false }: { compact?: boolean }) {
   const current = useApp((s) => s.profile?.avatarDataUrl);
   const setProfile = useApp((s) => s.setProfile);
   const file = useRef<HTMLInputElement>(null);
@@ -40,7 +40,6 @@ export function AvatarChoices({ onDone, className = "" }: { onDone?: () => void;
   const choose = (avatarDataUrl: string | undefined) => {
     setProblem(false);
     setProfile({ avatarDataUrl });
-    onDone?.();
   };
 
   // The avatar travels inside the login, which is sent with every request, so it has to stay tiny.
@@ -59,8 +58,8 @@ export function AvatarChoices({ onDone, className = "" }: { onDone?: () => void;
   };
 
   return (
-    <div className={className}>
-      <div className="grid grid-cols-5 gap-3">
+    <div>
+      <div className={`grid grid-cols-5 ${compact ? "gap-2.5" : "gap-3"}`}>
         {PRESETS.map((src, i) => (
           <button
             key={src}
@@ -75,8 +74,8 @@ export function AvatarChoices({ onDone, className = "" }: { onDone?: () => void;
           </button>
         ))}
       </div>
-      <div className="mt-5 flex flex-wrap items-center gap-2">
-        <Button variant="ghost" onClick={() => file.current?.click()}>Upload photo</Button>
+      <div className={`flex flex-wrap items-center ${compact ? "-ml-3 mt-1.5" : "mt-5 gap-2"}`}>
+        <Button variant={compact ? "subtle" : "ghost"} onClick={() => file.current?.click()}>Upload photo</Button>
         {current && <Button variant="subtle" onClick={() => choose(undefined)}>Use my initials</Button>}
         {problem && <span role="alert" className="text-[12px] text-neg">That file isn&apos;t a picture this browser can read. Try a JPG or PNG.</span>}
       </div>

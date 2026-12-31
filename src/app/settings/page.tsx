@@ -68,7 +68,7 @@ export default function SettingsPage() {
                 <div className="text-[12px] font-medium text-sub">Picture</div>
                 <div className="mt-3 flex flex-col gap-6 sm:flex-row">
                   <Avatar className="h-20 w-20 text-[24px]" />
-                  <AvatarChoices className="w-full max-w-[380px]" />
+                  <div className="w-full max-w-[380px]"><AvatarChoices /></div>
                 </div>
               </div>
             </Card>

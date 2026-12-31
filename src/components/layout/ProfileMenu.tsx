@@ -2,34 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useApp } from "@/stores/useApp";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Avatar, AvatarChoices, useDisplayName } from "@/components/ui/Avatars";
-
-function AvatarPicker({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  // Drawn on the page itself: the top bar's blur would otherwise trap it inside the bar.
-  return createPortal(
-    <div className="modal-enter fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Choose your picture" className="w-full max-h-full max-w-[460px] overflow-y-auto rounded-3xl border border-edge bg-card shadow-pop" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-edge px-6 py-4">
-          <h3 className="text-[15px] font-semibold text-ink">Choose your picture</h3>
-          <button type="button" onClick={onClose} className="-mr-2 rounded-lg p-2 text-mute transition-colors hover:bg-hover hover:text-ink" aria-label="Close">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12" /></svg>
-          </button>
-        </div>
-        <AvatarChoices onDone={onClose} className="p-6" />
-      </div>
-    </div>,
-    document.body,
-  );
-}
 
 const item = "flex h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-[13px] font-medium text-sub transition-colors hover:bg-hover hover:text-ink";
 
@@ -42,7 +17,6 @@ export function ProfileMenu() {
   const user = useApp((s) => s.user);
   const signOut = useApp((s) => s.signOut);
   const [open, setOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const name = useDisplayName();
@@ -79,7 +53,7 @@ export function ProfileMenu() {
       </button>
 
       {open && (
-        <div className="auth-note absolute right-0 top-full z-50 mt-2 w-[272px] rounded-[20px] border border-edge bg-card p-2 shadow-pop">
+        <div className="auth-note absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-80px)] w-[288px] overflow-y-auto rounded-[20px] border border-edge bg-card p-2 shadow-pop">
           <div className="flex items-center gap-3 px-3 pb-3 pt-2">
             <Avatar className="h-11 w-11 text-[14px]" />
             <div className="min-w-0">
@@ -87,13 +61,14 @@ export function ProfileMenu() {
               <div className="truncate text-[12px] text-mute">{user?.email ?? "Saved in this browser"}</div>
             </div>
           </div>
+          <div className="border-t border-edge px-3 pb-2 pt-3">
+            <div className="mb-2.5 text-[12px] font-medium text-mute">Choose your picture</div>
+            <AvatarChoices compact />
+          </div>
           <div className="flex items-center justify-between border-t border-edge px-3 py-2 text-[13px] font-medium text-sub sm:hidden">
             Theme <ThemeToggle />
           </div>
           <div className="border-t border-edge pt-2">
-            <button type="button" className={item} onClick={() => { setOpen(false); setPicking(true); }}>
-              <ItemIcon d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0" />Change picture
-            </button>
             <Link href="/settings" className={item} onClick={() => setOpen(false)}>
               <ItemIcon d="M20 7h-9M14 17H5M17 20a3 3 0 100-6 3 3 0 000 6zM7 10a3 3 0 100-6 3 3 0 000 6z" />Name and settings
             </Link>
@@ -105,7 +80,6 @@ export function ProfileMenu() {
           </div>
         </div>
       )}
-      {picking && <AvatarPicker onClose={() => setPicking(false)} />}
     </div>
   );
 }
